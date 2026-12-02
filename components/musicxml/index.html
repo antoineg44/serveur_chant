@@ -94,6 +94,7 @@
     #score {
       min-height: 70vh;
       overflow: auto;
+      touch-action: pan-x pan-y;
       padding: clamp(0.5rem, 2vw, 1.5rem);
       border: 1px solid #dfe3e8;
       border-radius: 0.75rem;
@@ -654,6 +655,7 @@
         pageFormat: "Endless",
         pageBackgroundColor: "#FFFFFF"
       });
+      let currentScoreZoom = osmd.Zoom;
 
       function hideEmptyInstrumentStaves() {
         const pages = osmd.GraphicSheet.musicPages || [];
@@ -1001,6 +1003,7 @@
         const renderDocument = displayController?.createRenderDocument(currentXmlDocument) ||
           currentXmlDocument;
         await osmd.load(renderDocument);
+        osmd.Zoom = currentScoreZoom;
         const engravingRules = osmd.EngravingRules;
         engravingRules.PageLeftMargin = 1;
         engravingRules.PageRightMargin = 1;
@@ -1028,6 +1031,57 @@
         displayRenderQueue = render.catch(() => {});
         return render;
       }
+
+      const minimumScoreZoom = 0.5;
+      const maximumScoreZoom = 2;
+      let pinchStartDistance = 0;
+      let pinchStartZoom = currentScoreZoom;
+      let pinchZoom = currentScoreZoom;
+
+      function getTouchDistance(touches) {
+        const deltaX = touches[0].clientX - touches[1].clientX;
+        const deltaY = touches[0].clientY - touches[1].clientY;
+        return Math.sqrt(deltaX * deltaX + deltaY * deltaY);
+      }
+
+      function resetPinchZoom() {
+        pinchStartDistance = 0;
+      }
+
+      scoreElement.addEventListener("touchstart", event => {
+        if (event.touches.length !== 2) {
+          if (event.touches.length > 2) resetPinchZoom();
+          return;
+        }
+        pinchStartDistance = getTouchDistance(event.touches);
+        pinchStartZoom = currentScoreZoom;
+        pinchZoom = pinchStartZoom;
+        event.preventDefault();
+      }, { passive: false });
+
+      scoreElement.addEventListener("touchmove", event => {
+        if (pinchStartDistance <= 0 || event.touches.length !== 2) return;
+        event.preventDefault();
+        const scale = getTouchDistance(event.touches) / pinchStartDistance;
+        pinchZoom = Math.min(
+          maximumScoreZoom,
+          Math.max(minimumScoreZoom, pinchStartZoom * scale)
+        );
+      }, { passive: false });
+
+      scoreElement.addEventListener("touchend", event => {
+        if (pinchStartDistance <= 0 || event.touches.length >= 2) return;
+        const nextZoom = pinchZoom;
+        resetPinchZoom();
+        if (!currentXmlDocument || Math.abs(nextZoom - currentScoreZoom) < 0.001) return;
+        currentScoreZoom = nextZoom;
+        osmd.Zoom = currentScoreZoom;
+        queueDisplayRender().catch(error => {
+          console.error("Could not change the score layout zoom.", error);
+        });
+      });
+
+      scoreElement.addEventListener("touchcancel", resetPinchZoom);
 
       window.addEventListener("message", event => {
         if (!event.data || typeof event.data !== "object") return;
