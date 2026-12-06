@@ -8,7 +8,7 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
         'path' => '/',
         'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
         'httponly' => true,
-        'samesite' => 'Lax',
+        'samesite' => 'None',
     ]);
     session_start();
 }
