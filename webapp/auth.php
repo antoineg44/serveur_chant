@@ -15,6 +15,16 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
 
 function webappAuthError(int $status, string $message): never
 {
+    error_log(json_encode([
+        'scope' => 'webapp-auth',
+        'status' => $status,
+        'message' => $message,
+        'origin' => $_SERVER['HTTP_ORIGIN'] ?? null,
+        'referer' => $_SERVER['HTTP_REFERER'] ?? null,
+        'session_user' => $_SESSION['utilisateur_id'] ?? null,
+        'cookie_present' => isset($_COOKIE[session_name()]),
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+
     http_response_code($status);
     header('Content-Type: application/json; charset=UTF-8');
     header('Cache-Control: no-store');

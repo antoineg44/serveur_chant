@@ -133,6 +133,14 @@ try {
             throw new RuntimeException('Action non supportee.');
     }
 } catch (Throwable $error) {
+    error_log('[webapp/api/data.php] musicxml action error', 0);
+    error_log(json_encode([
+        'action' => $action,
+        'id' => $_REQUEST['id'] ?? null,
+        'session_user' => $_SESSION['utilisateur_id'] ?? null,
+        'origin' => $_SERVER['HTTP_ORIGIN'] ?? null,
+        'error' => $error->getMessage(),
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     respondJson(400, [
         'success' => false,
         'message' => $error->getMessage(),
@@ -1968,6 +1976,8 @@ function mapFileRow(array $row): array
 
 function handleMusicXmlSave(PDO $pdo): void
 {
+    error_log('[webapp/api/data.php] handleMusicXmlSave start');
+
     $id = nullableInt('id', 1, PHP_INT_MAX);
     $content = $_REQUEST['content'] ?? '';
 
@@ -2019,6 +2029,13 @@ function handleMusicXmlSave(PDO $pdo): void
         @unlink($temporary);
         throw new RuntimeException('Impossible de remplacer le fichier MusicXML d’origine.');
     }
+
+    error_log(json_encode([
+        'scope' => 'musicxml-save',
+        'success' => true,
+        'file_id' => $id,
+        'nomFichier' => $fileName,
+    ], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 
     respondJson(200, [
         'success' => true,
