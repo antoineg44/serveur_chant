@@ -93,6 +93,10 @@ try {
             handleFileSave($pdo);
             break;
 
+        case 'musicxml_save':
+            handleMusicXmlSave($pdo);
+            break;
+
         case 'file_delete':
             handleFileDelete($pdo);
             break;
@@ -143,6 +147,7 @@ function applyCorsHeaders(): void
 {
     $origin = (string) ($_SERVER['HTTP_ORIGIN'] ?? '');
     $isAllowedOrigin = $origin === WEBAPP_ALLOWED_ORIGIN
+        || $origin === WEBAPP_ALLOWED_EDITOR_ORIGIN
         || $origin === 'null'
         || preg_match('/^https?:\/\/localhost(:\d+)?$/i', $origin) === 1
         || preg_match('/^https?:\/\/127\.0\.0\.1(:\d+)?$/i', $origin) === 1;
@@ -1894,7 +1899,11 @@ function collectSeedEntries(string $pdfRoot): array
             $grouped[$key] = [
                 'nom' => $chantName,
                 'path' => $chantPath,
+
+
+
                 'date' => formatTimestamp(@filemtime($file->getPath())),
+               
                 'files' => [],
             ];
         }
@@ -1950,4 +1959,64 @@ function mapFileRow(array $row): array
         'nbVoix' => $row['NbVoix'] === null ? null : (int) $row['NbVoix'],
         'informations' => $row['Informations'] === null ? '' : (string) $row['Informations'],
     ];
+}
+
+function handleMusicXmlSave(PDO $pdo): void
+{
+    $id = nullableInt('id', 1, PHP_INT_MAX);
+    $content = $_REQUEST['content'] ?? '';
+
+    if ($id === null) {
+        throw new RuntimeException('Identifiant du fichier obligatoire.');
+    }
+    if (!is_string($content) || $content === '') {
+        throw new RuntimeException('Le contenu MusicXML est obligatoire.');
+    }
+
+    $statement = $pdo->prepare(
+        'SELECT f.NomFichier, c.Nom AS ChantNom, c.Path AS ChantPath
+         FROM `Fichier` f
+         INNER JOIN `Chant` c ON c.ID = f.ChantID
+         WHERE f.ID = :id'
+    );
+    $statement->execute([':id' => $id]);
+    $file = $statement->fetch();
+
+    if ($file === false) {
+        throw new RuntimeException('Fichier introuvable.');
+    }
+
+    $fileName = validateFileName((string) $file['NomFichier']);
+    if (strtolower((string) pathinfo($fileName, PATHINFO_EXTENSION)) !== 'musicxml') {
+        throw new RuntimeException('Ce fichier n’est pas un fichier MusicXML.');
+    }
+
+    $xml = simplexml_load_string($content);
+    if ($xml === false) {
+        throw new RuntimeException('Le contenu enregistré n’est pas un XML valide.');
+    }
+
+    $destination = chantDirectory(
+        (string) $file['ChantPath'],
+        (string) $file['ChantNom']
+    ) . DIRECTORY_SEPARATOR . $fileName;
+
+    if (!is_file($destination)) {
+        throw new RuntimeException('Le fichier d’origine est introuvable sur le serveur.');
+    }
+
+    $temporary = $destination . '.tmp-' . bin2hex(random_bytes(8));
+    if (file_put_contents($temporary, $content, LOCK_EX) === false) {
+        throw new RuntimeException('Impossible d’enregistrer le fichier MusicXML temporaire.');
+    }
+
+    if (!rename($temporary, $destination)) {
+        @unlink($temporary);
+        throw new RuntimeException('Impossible de remplacer le fichier MusicXML d’origine.');
+    }
+
+    respondJson(200, [
+        'success' => true,
+        'nomFichier' => $fileName,
+    ]);
 }

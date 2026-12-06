@@ -1028,6 +1028,7 @@ if (!$autorise) {
           <td>${formatValue(file.informations)}</td>
           <td>
             <button type="button" class="btn btn-ghost" data-file-edit="${file.id}">Modifier</button>
+            ${/\.musicxml$/i.test(String(file.nomFichier || '')) ? `<a class="btn btn-ghost" href="https://editeur.partitions.ovh/src/index.html?lien=${encodeURIComponent(buildPdfFileUrl([chant.path, chant.nom, file.nomFichier].filter(Boolean).join('/')))}&name=${encodeURIComponent(file.nomFichier)}&file_id=${encodeURIComponent(String(file.id))}&save_url=${encodeURIComponent('https://app.partitions.ovh/webapp/api/data.php')}" target="_blank" rel="noopener noreferrer">Modifier le musicxml</a>` : ''}
             <button type="button" class="btn btn-ghost" data-file-move="${file.id}">Deplacer</button>
             <button type="button" class="btn btn-danger" data-file-delete="${file.id}">Supprimer</button>
           </td>

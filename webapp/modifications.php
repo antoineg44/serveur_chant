@@ -334,6 +334,13 @@ if (!$autorise) {
                     </div>
 
                     <div class="nice-form-group">
+                        <input type="checkbox" id="check-reponses" class="switch" />
+                        <label for="check-reponses">
+                            Réponses
+                        </label>
+                    </div>
+
+                    <div class="nice-form-group">
                         <input type="checkbox" id="programme_aelf" class="switch" />
                         <label for="programme_aelf">
                             AELF
@@ -450,7 +457,7 @@ if (!$autorise) {
                         <path
                             d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7m0-18H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h7m0-18v18" />
                     </svg>
-                    Fieldset
+                    Kyrié
                 </h1>
                 <p>
                     The <code>fieldset</code> is used to group multiple related input
@@ -796,7 +803,7 @@ if (!$autorise) {
                     Customization
                 </h1>
                 <p>The styling is highly customizable using css variables.</p>
-            </section>-->
+            </section>
 
             <section>
                 <div class="href-target" id="end"></div>

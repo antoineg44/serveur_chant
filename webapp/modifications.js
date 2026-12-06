@@ -1,6 +1,17 @@
-
 chant_modified = null;
 var hasUnsavedChanges = false;
+
+/**
+ * Règles décrivant les éléments à ajouter lorsque « Réponses » est coché.
+ * Exemple :
+ * {
+ *     partiePrecedente: 'Psaume',
+ *     nouvellePartie: 'Réponse au Psaume',
+ *     lienChant: '/Psaumes/...' // Chemin relatif du PDF
+ * }
+ */
+var reponsesAAjouter = [];
+window.reponsesAAjouter = reponsesAAjouter;
 
 window.addEventListener('beforeunload', function(e) {
     if (hasUnsavedChanges) {
@@ -193,6 +204,19 @@ async function chargerLecturesAelf(markChanged) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
+    var reponsesField = document.getElementById('check-reponses');
+
+    if (reponsesField) {
+        reponsesField.addEventListener('change', function() {
+            if (reponsesField.checked) {
+                appliquerReponsesAutomatiques();
+            } else {
+                supprimerReponsesAutomatiques();
+            }
+            markAsChanged();
+        });
+    }
+
     var aelfField = document.getElementById('programme_aelf');
     var dateField = document.getElementById('programme_date');
 
@@ -220,6 +244,7 @@ function updateProgrammeInformationFromForm() {
     var paroisseField = document.getElementById('select_paroisse');
     var descriptionField = document.getElementById('programme_description');
     var aelfField = document.getElementById('programme_aelf');
+    var reponsesField = document.getElementById('check-reponses');
 
     if (dateField) programme.date = dateField.value;
     if (lieuField) programme.lieu = lieuField.value.trim();
@@ -229,6 +254,7 @@ function updateProgrammeInformationFromForm() {
     }
     if (descriptionField) programme.description = descriptionField.value;
     if (aelfField) programme.aelf = aelfField.checked;
+    if (reponsesField) programme.reponses = reponsesField.checked;
 }
 
 function getProgrammeParoisseFromPath() {
@@ -509,11 +535,17 @@ function initFormulaire()
   // AELF
   document.getElementById("programme_aelf").checked = Boolean(programme.aelf);
 
+  // RÉPONSES
+  document.getElementById('check-reponses').checked = Boolean(programme.reponses);
+  if (programme.reponses) {
+    appliquerReponsesAutomatiques();
+  }
+
   // title
   document.getElementById("title_section").innerHTML = '<div class="href-target" id="intro"></div>' + "<h1 class='package-name'>Messe du " + programme.date + " à " + programme.lieu + " pour " + programme.occasion + "</h1><p>Paroisse de " + programme.paroisse + ".</p>";
 
   // Add change listeners to form fields
-  var formFields = ['select_paroisse', 'programme_lieu', 'programme_occasion', 'programme_date', 'programme_description', 'programme_aelf'];
+  var formFields = ['select_paroisse', 'programme_lieu', 'programme_occasion', 'programme_date', 'programme_description', 'programme_aelf', 'check-reponses'];
   formFields.forEach(function(fieldId) {
     var field = document.getElementById(fieldId);
     if (field) {
@@ -1058,4 +1090,58 @@ async function chargerParoisses() {
     } catch (error) {
         console.warn('Impossible de charger la liste des paroisses.', error);
     }
+}
+
+/**
+ * Supprime les réponses automatiques ajoutées précédemment.
+ */
+function supprimerReponsesAutomatiques() {
+    document.querySelectorAll('section[data-reponse-programme]').forEach(function(section) {
+        var idPartie = section.id.slice(5);
+        var lien = document.getElementById('link_' + idPartie);
+        if (lien) {
+            lien.remove();
+        }
+        section.remove();
+    });
+}
+
+/**
+ * Applique les réponses automatiques en fonction des règles définies.
+ */
+function appliquerReponsesAutomatiques() {
+    supprimerReponsesAutomatiques();
+
+    (window.reponsesAAjouter || reponsesAAjouter).forEach(function(regle) {
+        if (!regle || !regle.partiePrecedente || !regle.nouvellePartie || !regle.lienChant) {
+            return;
+        }
+
+        var partiePrecedente = findSectionByPartieName(regle.partiePrecedente);
+        if (!partiePrecedente) {
+            return;
+        }
+
+        var partieExistante = findSectionByPartieName(regle.nouvellePartie);
+        if (partieExistante) {
+            return;
+        }
+
+        var partie = { name: regle.nouvellePartie };
+        var chant = { name: regle.nouvellePartie, path: regle.lienChant };
+        var sectionHtml = add_section(partie, add_chant(chant));
+        var lienHtml = add_link_section(regle.nouvellePartie);
+
+        partiePrecedente.insertAdjacentHTML('afterend', sectionHtml);
+
+        var nouvelleSection = partiePrecedente.nextElementSibling;
+        if (nouvelleSection) {
+            nouvelleSection.setAttribute('data-reponse-programme', 'true');
+        }
+
+        var lienPrecedent = document.getElementById('link_' + partiePrecedente.id.slice(5));
+        if (lienPrecedent) {
+            lienPrecedent.insertAdjacentHTML('afterend', lienHtml);
+        }
+    });
 }
