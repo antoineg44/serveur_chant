@@ -97,6 +97,10 @@ try {
             handleMusicXmlSave($pdo);
             break;
 
+        case 'musicxml_load':
+            handleMusicXmlLoad($pdo);
+            break;
+
         case 'file_delete':
             handleFileDelete($pdo);
             break;
@@ -1897,6 +1901,7 @@ function collectSeedEntries(string $pdfRoot): array
 
         if (!isset($grouped[$key])) {
             $grouped[$key] = [
+
                 'nom' => $chantName,
                 'path' => $chantPath,
 
@@ -2019,4 +2024,57 @@ function handleMusicXmlSave(PDO $pdo): void
         'success' => true,
         'nomFichier' => $fileName,
     ]);
+}
+
+/**
+ * Securely loads a MusicXML file's content from the database and returns it.
+ */
+function handleMusicXmlLoad(PDO $pdo): void
+{
+    $id = nullableInt('id', 1, PHP_INT_MAX);
+    if ($id === null) {
+        throw new RuntimeException('Identifiant du fichier obligatoire.');
+    }
+
+    $statement = $pdo->prepare(
+        'SELECT f.NomFichier, c.Nom AS ChantNom, c.Path AS ChantPath
+         FROM `Fichier` f
+         INNER JOIN `Chant` c ON c.ID = f.ChantID
+         WHERE f.ID = :id AND f.Supprimer = 0'
+    );
+    $statement->execute([':id' => $id]);
+    $file = $statement->fetch();
+
+    if ($file === false) {
+        throw new RuntimeException('Fichier introuvable.');
+    }
+
+    $fileName = validateFileName((string) $file['NomFichier']);
+    if (strtolower((string) pathinfo($fileName, PATHINFO_EXTENSION)) !== 'musicxml') {
+        throw new RuntimeException('Ce fichier n’est pas un fichier MusicXML.');
+    }
+
+    $source = chantDirectory(
+        (string) $file['ChantPath'],
+        (string) $file['ChantNom']
+    ) . DIRECTORY_SEPARATOR . $fileName;
+
+    if (!is_file($source) || !is_readable($source)) {
+        throw new RuntimeException('Le fichier d’origine est introuvable sur le serveur.');
+    }
+
+    $content = file_get_contents($source);
+    if ($content === false || trim($content) === '') {
+        throw new RuntimeException('Impossible de lire le fichier MusicXML.');
+    }
+
+    if (simplexml_load_string($content) === false) {
+        throw new RuntimeException('Le fichier d’origine n’est pas un XML valide.');
+    }
+
+    http_response_code(200);
+    header('Content-Type: application/vnd.recordare.musicxml+xml; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo $content;
+    exit;
 }
