@@ -562,7 +562,7 @@ function add_section(partie, chants) {
     <div id="" onclick="" ondblclick="">\
         <div class="row">\
             <div class="column"><h1>\
-                <div class="row"><div class="column"><img src="../components/icons/double_note.svg" style="height:1.4em">\
+                <div class="row"><div class="column"><img src="../components/icons/double_note.svg" style="height:1em">\
             </h1></div>\
             <div class="column part-column"><h1 id="h1_'+codage_path_javascript(partie.name)+'">'+partie.name+'</h1></div>\
             <div class="column"><img class="button" src="../components/icons/edit.png"\
@@ -616,7 +616,7 @@ function add_chant(chant, modification_visible=false) {
     }
     if(modification_visible == false)
         modification_style = 'style="position:absolute;visibility:collapse"';
-    return '<div id="chant_'+codage_path_javascript(chant.name)+'" style="margin-top:24px"><div class="row">\
+    return '<div id="chant_'+codage_path_javascript(chant.name)+'" style="margin-top:16px"><div class="row">\
             <div class="column"><h1>\
                 <div class="row"><div class="column"><img src="'+icon_path+'" style="height:1em">\
             </h1></div>\
