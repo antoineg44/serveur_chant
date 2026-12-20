@@ -116,6 +116,45 @@ function appendAelfReadingChant(section, type, lecture) {
     }
 }
 
+// Adds (or replaces) an AELF reading as a real ProgrammeTexte entry.
+function appendAelfReadingTexte(section, type, title, content) {
+    if (!section) return;
+
+    var container = document.getElementById('doc_' + section.id.slice(5));
+    if (!container) return;
+
+    var existing = container.querySelector('[data-aelf-texte="' + type + '"]');
+    if (existing) existing.remove();
+
+    var textRows = container.querySelectorAll('[data-programme-texte]');
+    for (var i = 0; i < textRows.length; i++) {
+        var nameInput = textRows[i].querySelector('.programme-texte-name');
+        var contentInput = textRows[i].querySelector('.programme-texte-content');
+        if (nameInput && contentInput
+            && nameInput.value.trim() === title.trim()
+            && contentInput.value === content) {
+            return;
+        }
+    }
+
+    container.insertAdjacentHTML('beforeend', add_texte({
+        name: title,
+        contenu: content
+    }));
+
+    var inserted = container.lastElementChild;
+    if (inserted) {
+        inserted.setAttribute('data-aelf-texte', type);
+        markAsChanged();
+    }
+}
+
+function removeExistingAelfTextes() {
+    document.querySelectorAll('[data-aelf-texte]').forEach(function(row) {
+        row.remove();
+    });
+}
+
 function removeExistingAelfSection(type) {
     var existingSection = document.querySelector('section[data-aelf-reading="' + type + '"]');
     if (!existingSection) {
@@ -206,15 +245,13 @@ async function chargerLecturesAelf(markChanged) {
                 } else if (/psaume/.test(normalized)) {
                     lecture = byType.psaume; type = 'psaume';
                 }
-                if (lecture && type) appendAelfReadingChant(section, type, lecture);
+                if (lecture && type) appendAelfReadingTexte(section, type, name, buildAelfReadingText(lecture));
             }
 
             if (isReponse && byType.psaume) {
                 var responseText = aelfHtmlToText(byType.psaume.refrain_psalmique || byType.psaume.contenu || '');
                 if (responseText) {
-                    appendAelfReadingChant(section, 'psaume_reponse', {
-                        intro_lue: '', ref: '', refrain_psalmique: responseText, contenu: ''
-                    });
+                    appendAelfReadingTexte(section, 'psaume_reponse', 'Réponse au Psaume', responseText);
                 }
             }
         });
@@ -246,6 +283,9 @@ document.addEventListener('DOMContentLoaded', function() {
         aelfField.addEventListener('change', function() {
             if (aelfField.checked) {
                 void chargerLecturesAelf();
+            } else {
+                removeExistingAelfTextes();
+                markAsChanged();
             }
         });
     }

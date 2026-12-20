@@ -1024,7 +1024,7 @@ if (!$autorise) {
           if (responseText) {
             index += 1;
             program.splice(index, 0, {
-              type: 'chant', name: responseText, chantId: '', path: '', categorieIds: [], aelfReading: true
+              type: 'texte', name: 'Réponse au Psaume', contenu: responseText, categorieIds: []
             });
           }
         } else if (isLecture) {
@@ -1036,7 +1036,9 @@ if (!$autorise) {
 
           if (reading) {
             index += 1;
-            program.splice(index, 0, buildAelfReadingItem(reading));
+            program.splice(index, 0, {
+              type: 'texte', name: name || 'Texte', contenu: buildAelfReadingText(reading), categorieIds: []
+            });
           }
         }
       }
