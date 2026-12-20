@@ -159,45 +159,67 @@ function insertAelfSection(type, name, lecture, referenceSection, position) {
 }
 
 async function chargerLecturesAelf(markChanged) {
-    if (markChanged === undefined) {
-        markChanged = true;
-    }
-    var dateField = document.getElementById('programme_date');
-    if (!dateField || !dateField.value) {
-        return;
-    }
+    if (markChanged === undefined) markChanged = true;
 
-    var psaumeSection = findSectionByPartieName('Psaume');
-    if (!psaumeSection) {
-        alert('Aucune partie "Psaume" trouvee dans le programme : impossible d\'inserer les lectures AELF.');
-        return;
-    }
+    var dateField = document.getElementById('programme_date');
+    if (!dateField || !dateField.value) return;
 
     try {
         var response = await fetch('https://api.aelf.org/v1/messes/' + dateField.value + '/france');
         var payload = await response.json().catch(function() { return null; });
-
         if (!response.ok || !payload || !Array.isArray(payload.messes) || !payload.messes.length) {
             throw new Error('Lectures indisponibles pour cette date.');
         }
 
         var lectures = payload.messes[0].lectures || [];
-        var lecture1 = lectures.find(function(l) { return l.type === 'lecture_1'; });
-        var psaume = lectures.find(function(l) { return l.type === 'psaume'; });
-        var lecture2 = lectures.find(function(l) { return l.type === 'lecture_2'; });
-        var evangile = lectures.find(function(l) { return l.type === 'evangile'; });
+        var byType = {
+            lecture_1: lectures.find(function(l) { return l.type === 'lecture_1'; }),
+            psaume: lectures.find(function(l) { return l.type === 'psaume'; }),
+            lecture_2: lectures.find(function(l) { return l.type === 'lecture_2'; }),
+            evangile: lectures.find(function(l) { return l.type === 'evangile'; })
+        };
 
-        insertAelfSection('lecture_1', 'Premiere lecture', lecture1, psaumeSection, 'before');
-        appendAelfReadingChant(psaumeSection, 'psaume', psaume);
-        var lecture2Section = insertAelfSection('lecture_2', 'Deuxieme lecture', lecture2, psaumeSection, 'after');
+        document.querySelectorAll('section[id^="part_"]').forEach(function(section) {
+            var container = section.querySelector('[id^="doc_"]');
+            if (container) {
+                ['lecture_1', 'psaume', 'lecture_2', 'evangile', 'psaume_reponse'].forEach(function(type) {
+                    removeExistingAelfChant(container, type);
+                });
+            }
 
-        var alleluiaSection = findSectionByPartieName('Alleluia') || findSectionByPartieName('Alléluia');
-        var evangileReference = alleluiaSection || lecture2Section || psaumeSection;
-        insertAelfSection('evangile', 'Evangile', evangile, evangileReference, 'after');
+            var title = section.querySelector("h1[id^='h1_']");
+            var name = title ? title.textContent.trim() : '';
+            var normalized = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-        if (markChanged) {
-            markAsChanged();
-        }
+            var isLecture = section.getAttribute('data-partie-lecture') === 'true';
+            var isReponse = section.getAttribute('data-partie-reponse') === 'true';
+
+            if (isLecture && !(isReponse && /psaume/.test(normalized))) {
+                var lecture = null;
+                var type = null;
+                if (/premiere lecture/.test(normalized)) {
+                    lecture = byType.lecture_1; type = 'lecture_1';
+                } else if (/deuxieme lecture/.test(normalized)) {
+                    lecture = byType.lecture_2; type = 'lecture_2';
+                } else if (/evangile/.test(normalized)) {
+                    lecture = byType.evangile; type = 'evangile';
+                } else if (/psaume/.test(normalized)) {
+                    lecture = byType.psaume; type = 'psaume';
+                }
+                if (lecture && type) appendAelfReadingChant(section, type, lecture);
+            }
+
+            if (isReponse && byType.psaume) {
+                var responseText = aelfHtmlToText(byType.psaume.refrain_psalmique || byType.psaume.contenu || '');
+                if (responseText) {
+                    appendAelfReadingChant(section, 'psaume_reponse', {
+                        intro_lue: '', ref: '', refrain_psalmique: responseText, contenu: ''
+                    });
+                }
+            }
+        });
+
+        if (markChanged) markAsChanged();
     } catch (error) {
         alert("Impossible de recuperer les lectures AELF : " + error.message);
     }
@@ -561,7 +583,9 @@ function initFormulaire()
 }
 
 function add_section(partie, chants) {
-    return '<section id="part_'+codage_path_javascript(partie.name)+'">\
+    var reponseFlag = partie.reponse ? 'true' : 'false';
+    var lectureFlag = partie.lecture ? 'true' : 'false';
+    return '<section id="part_'+codage_path_javascript(partie.name)+'" data-partie-reponse="'+reponseFlag+'" data-partie-lecture="'+lectureFlag+'">\
     <div class="href-target" id="'+codage_path_javascript(partie.name)+'_link"></div>\
     <div id="" class="entete" onclick="" ondblclick="">\
         <div class="row">\
@@ -853,7 +877,7 @@ function getUsedPartNames() {
     );
 }
 
-function applyPartRename(id_part, name_part) {
+function applyPartRename(id_part, name_part, selectedPartie) {
     document.getElementById("h1_"+id_part).innerHTML = name_part;
     document.getElementById("link_"+id_part).innerHTML = link_section(name_part);
     document.getElementById("h1_"+id_part).id = "h1_"+codage_path_javascript(name_part);
@@ -861,6 +885,13 @@ function applyPartRename(id_part, name_part) {
     document.getElementById("link_"+id_part).id = "link_"+codage_path_javascript(name_part);
     document.getElementById(id_part+"_link").id = codage_path_javascript(name_part)+"_link";
     document.getElementById("part_"+id_part).id = "part_"+codage_path_javascript(name_part);
+
+    var section = document.getElementById("part_"+codage_path_javascript(name_part));
+    if (section) {
+        section.setAttribute('data-partie-reponse', selectedPartie && selectedPartie.reponse ? 'true' : 'false');
+        section.setAttribute('data-partie-lecture', selectedPartie && selectedPartie.lecture ? 'true' : 'false');
+    }
+
     markAsChanged();
 }
 
@@ -914,7 +945,8 @@ document.addEventListener("DOMContentLoaded", function() {
 
         var name = document.getElementById("partie-picker-select").value;
         if (pendingPartSectionId && name && name !== decodage_path_javascript(pendingPartSectionId)) {
-            applyPartRename(pendingPartSectionId, name);
+            var selectedPartie = availablePartOptions.find(function(partie) { return partie.nom === name; });
+            applyPartRename(pendingPartSectionId, name, selectedPartie);
         }
 
         pendingPartSectionId = null;

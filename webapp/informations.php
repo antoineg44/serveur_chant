@@ -1009,46 +1009,36 @@ if (!$autorise) {
 
     // Mirrors modifications.js's chargerLecturesAelf() positional rules: before/into/after "Psaume", after "Alléluia".
     function insertAelfReadingsIntoProgram(program, lectures) {
-      let psaumeBounds = findPartieBounds(program, 'Psaume');
-      if (!psaumeBounds) {
-        return program;
-      }
-
       const { lecture1, psaume, lecture2, evangile } = lectures;
 
-      if (lecture1) {
-        program.splice(psaumeBounds.startIndex, 0,
-          { type: 'partie', name: 'Premiere lecture', categorieIds: [] },
-          buildAelfReadingItem(lecture1));
-        psaumeBounds = findPartieBounds(program, 'Psaume');
-      }
+      for (let index = 0; index < program.length; index += 1) {
+        if (program[index].type !== 'partie') continue;
 
-      if (psaume) {
-        program.splice(psaumeBounds.endIndex, 0, buildAelfReadingItem(psaume));
-        psaumeBounds = findPartieBounds(program, 'Psaume');
-      }
+        const name = String(program[index].name || '')
+          .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        const isLecture = Boolean(program[index].lecture);
+        const isReponse = Boolean(program[index].reponse);
 
-      let lecture2Created = false;
-      if (lecture2) {
-        program.splice(psaumeBounds.endIndex, 0,
-          { type: 'partie', name: 'Deuxieme lecture', categorieIds: [] },
-          buildAelfReadingItem(lecture2));
-        lecture2Created = true;
-      }
+        if (isReponse && psaume) {
+          const responseText = aelfHtmlToText(psaume.refrain_psalmique || psaume.contenu || '');
+          if (responseText) {
+            index += 1;
+            program.splice(index, 0, {
+              type: 'chant', name: responseText, chantId: '', path: '', categorieIds: [], aelfReading: true
+            });
+          }
+        } else if (isLecture) {
+          let reading = null;
+          if (/premiere lecture/.test(name)) reading = lecture1;
+          else if (/deuxieme lecture/.test(name)) reading = lecture2;
+          else if (/evangile/.test(name)) reading = evangile;
+          else if (/psaume/.test(name)) reading = psaume;
 
-      if (evangile) {
-        const alleluiaBounds = findPartieBounds(program, 'Alleluia') || findPartieBounds(program, 'Alléluia');
-        let insertAt;
-        if (alleluiaBounds) {
-          insertAt = alleluiaBounds.endIndex;
-        } else if (lecture2Created) {
-          insertAt = findPartieBounds(program, 'Deuxieme lecture').endIndex;
-        } else {
-          insertAt = findPartieBounds(program, 'Psaume').endIndex;
+          if (reading) {
+            index += 1;
+            program.splice(index, 0, buildAelfReadingItem(reading));
+          }
         }
-        program.splice(insertAt, 0,
-          { type: 'partie', name: 'Evangile', categorieIds: [] },
-          buildAelfReadingItem(evangile));
       }
 
       return program;
