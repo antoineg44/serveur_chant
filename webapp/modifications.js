@@ -507,7 +507,11 @@ function initFormulaire()
       $('#description_list').after(add_link_section(programme.chants[i].name));
       html_chants = "";
     }
-    else
+        else if(programme.chants[i].type == "texte")
+        {
+            html_chants = add_texte(programme.chants[i]) + html_chants;
+        }
+        else
     {
       html_chants = add_chant(programme.chants[i]) + html_chants;
     }
@@ -582,6 +586,7 @@ function add_section(partie, chants) {
         <summary>\
             <div class="toggle-code" onclick="add_new_chant(this)">+ Ajouter un chant en plus</div>\
             <div class="toggle-code" onclick="add_new_part(this)">< > Ajouter une partie ci-dessous</div>\
+            <div class="toggle-code" onclick="add_new_texte(this)">+ Ajouter un texte en plus</div>\
         </summary>\
     </details>\
 </section>';
@@ -642,6 +647,28 @@ function add_chant(chant, modification_visible=false) {
 }
 
 
+var programmeTexteCounter = 0;
+
+function escapeHtml(value) {
+    return String(value || '').replace(/[&<>"']/g, function(character) {
+        return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'}[character];
+    });
+}
+
+function add_texte(texte) {
+    var rowId = 'texte_' + (++programmeTexteCounter);
+    var title = escapeHtml(texte.name || 'Nouveau texte');
+    var content = escapeHtml(texte.contenu || '');
+    return '<div id="'+rowId+'" class="programme-texte-row" data-programme-texte>\
+        <div class="row programme-texte-heading">\
+            <div class="column"><img src="../components/icons/doc.png" style="height:1em" alt="Texte"></div>\
+            <div class="column programme-texte-title"><input type="text" class="programme-texte-name" value="'+title+'" aria-label="Titre du texte" oninput="markAsChanged()"></div>\
+            <div class="column"><img class="button" src="../components/icons/delete.png" style="height:1.2em;margin-right:8px" alt="Supprimer" onclick="delete_texte(this)"></div>\
+        </div>\
+        <div class="nice-form-group programme-texte-body"><label>Contenu du texte</label><textarea class="programme-texte-content" rows="5" maxlength="15000" placeholder="Saisissez le texte du chant" oninput="markAsChanged()">'+content+'</textarea></div>\
+    </div>';
+}
+
 // Manage ID
 function codage_path_javascript(path)
 {
@@ -667,6 +694,13 @@ function delete_chant(element) {
     console.log(element);
     element.parentElement.parentElement.parentElement.remove();
     markAsChanged();
+}
+function delete_texte(element) {
+    var row = element.closest('[data-programme-texte]');
+    if (row) {
+        row.remove();
+        markAsChanged();
+    }
 }
 function reset_modified_chant(){
     if(chant_modified != null) {
@@ -751,6 +785,25 @@ function add_new_chant(element) {
     markAsChanged();
 
 }
+function add_new_texte(element) {
+    reset_modified_chant();
+    var sectionId = element.closest('section').id.slice(5);
+    var container = document.getElementById('list_' + sectionId);
+    if (!container) {
+        container = document.createElement('div');
+        container.className = 'nice-form-group';
+        container.id = 'list_' + sectionId;
+        document.getElementById('doc_' + sectionId).appendChild(container);
+    }
+    container.insertAdjacentHTML('beforeend', add_texte({name: 'Nouveau texte', contenu: ''}));
+    var titleInput = container.lastElementChild.querySelector('.programme-texte-name');
+    if (titleInput) {
+        titleInput.focus();
+        titleInput.select();
+    }
+    markAsChanged();
+}
+
 function add_new_part(element) {
     reset_modified_chant();
     console.log("add_new_part");
@@ -896,11 +949,22 @@ function collectProgramChantsFromDom() {
         var partTitle = section.querySelector("h1[id^='h1_']");
         var partName = partTitle ? partTitle.textContent.trim() : '';
 
-        var chantRows = section.querySelectorAll("div[id^='chant_']");
-        var realChants = [];
-        chantRows.forEach(function(row) {
+        var programRows = section.querySelectorAll("div[id^='chant_'], div[data-programme-texte]");
+        var realItems = [];
+        programRows.forEach(function(row) {
             if (row.hasAttribute('data-aelf-reading')) {
                 return; // AELF reading text: never persisted.
+            }
+
+            if (row.hasAttribute('data-programme-texte')) {
+                var nameInput = row.querySelector('.programme-texte-name');
+                var contentInput = row.querySelector('.programme-texte-content');
+                realItems.push({
+                    type: 'texte',
+                    name: nameInput ? nameInput.value.trim() : 'Texte',
+                    contenu: contentInput ? contentInput.value : ''
+                });
+                return;
             }
 
             var title = row.querySelector(".part-column h1");
@@ -917,7 +981,7 @@ function collectProgramChantsFromDom() {
                 }
             }
 
-            realChants.push({
+            realItems.push({
                 type: "chant",
                 name: title.textContent.trim(),
                 path: path || "null"
@@ -925,7 +989,7 @@ function collectProgramChantsFromDom() {
         });
 
         // A partie made up solely of AELF readings is transient and shouldn't be saved, except "Psaume".
-        var hasOnlyAelfReadings = chantRows.length > 0 && realChants.length === 0;
+        var hasOnlyAelfReadings = programRows.length > 0 && realItems.length === 0;
         if (hasOnlyAelfReadings && partName.toLowerCase() !== 'psaume') {
             return;
         }
@@ -933,7 +997,7 @@ function collectProgramChantsFromDom() {
         if (partTitle) {
             chants.push({ type: "partie", name: partName });
         }
-        chants = chants.concat(realChants);
+        chants = chants.concat(realItems);
     });
 
     return chants;
@@ -1044,6 +1108,9 @@ async function chargerProgramme() {
         chants: (payload.items || []).map(function(item) {
             if (item.type === 'partie') {
                 return { type: 'partie', name: item.partieNom };
+            }
+            if (item.type === 'texte') {
+                return { type: 'texte', name: item.name, contenu: item.contenu || '' };
             }
             return {
                 type: 'chant',

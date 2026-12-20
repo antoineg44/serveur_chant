@@ -224,6 +224,18 @@ function ensureSchema(PDO $pdo): void
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
 
+    $pdo->exec(
+        'CREATE TABLE IF NOT EXISTS `ProgrammeTexte` (
+            `ProgrammeID` INT UNSIGNED NOT NULL,
+            `Position` INT UNSIGNED NOT NULL,
+            `Nom` VARCHAR(255) NOT NULL DEFAULT \'Texte\',
+            `Contenu` TEXT NOT NULL,
+            PRIMARY KEY (`ProgrammeID`, `Position`),
+            CONSTRAINT `fk_programme_texte_programme` FOREIGN KEY (`ProgrammeID`)
+                REFERENCES `Programme` (`ID`) ON DELETE CASCADE ON UPDATE CASCADE
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
+    );
+
     // Categorie is owned by data.php, but the FK just needs the table to exist by now.
     $pdo->exec(
         'CREATE TABLE IF NOT EXISTS `PartieCategorie` (
@@ -322,7 +334,8 @@ function handleList(PDO $pdo): void
     $statement = $pdo->prepare(
         'SELECT p.ID, p.Date, p.Lieu, p.Occasion, p.Paroisse,
                 (SELECT COUNT(*) FROM `ProgrammeChant` pc WHERE pc.ProgrammeID = p.ID) AS ChantCount,
-                (SELECT COUNT(*) FROM `ProgrammePartie` pp WHERE pp.ProgrammeID = p.ID) AS PartieCount
+                (SELECT COUNT(*) FROM `ProgrammePartie` pp WHERE pp.ProgrammeID = p.ID) AS PartieCount,
+                (SELECT COUNT(*) FROM `ProgrammeTexte` pt WHERE pt.ProgrammeID = p.ID) AS TexteCount
          FROM `Programme` p' . $where . '
          ORDER BY p.Date DESC, p.ID DESC
          LIMIT 500'
@@ -383,6 +396,9 @@ function handleDownloadZip(PDO $pdo): void
     foreach (loadItems($pdo, $id) as $item) {
         if ($item['type'] === 'partie') {
             $currentPartie = $item['partieNom'];
+            continue;
+        }
+        if ($item['type'] === 'texte') {
             continue;
         }
 
@@ -453,7 +469,7 @@ function handleDetail(PDO $pdo): void
 }
 
 /**
- * Merges both link tables into a single ordered list of program entries.
+ * Merges the programme item tables into a single ordered list.
  */
 function loadItems(PDO $pdo, int $programmeId): array
 {
@@ -483,6 +499,13 @@ function loadItems(PDO $pdo, int $programmeId): array
     );
     $parties->execute([':id' => $programmeId]);
 
+    $textes = $pdo->prepare(
+        'SELECT Position, Nom, Contenu
+         FROM `ProgrammeTexte`
+         WHERE ProgrammeID = :id'
+    );
+    $textes->execute([':id' => $programmeId]);
+
     $items = [];
 
     foreach ($chants->fetchAll() as $row) {
@@ -510,6 +533,15 @@ function loadItems(PDO $pdo, int $programmeId): array
             'categorieIds' => $row['CategorieIds'] === null
                 ? []
                 : array_map('intval', explode(',', (string) $row['CategorieIds'])),
+        ];
+    }
+
+    foreach ($textes->fetchAll() as $row) {
+        $items[] = [
+            'type' => 'texte',
+            'position' => (int) $row['Position'],
+            'name' => (string) $row['Nom'],
+            'contenu' => (string) $row['Contenu'],
         ];
     }
 
@@ -587,9 +619,13 @@ function copyTemplateItems(PDO $pdo, int $programmeId, string $paroisse): void
     }
 
     $items = array_map(static function (array $item): array {
-        return $item['type'] === 'partie'
-            ? ['type' => 'partie', 'partieId' => $item['partieId']]
-            : ['type' => 'chant', 'chantId' => $item['chantId'], 'fichierId' => $item['fichierId']];
+        if ($item['type'] === 'partie') {
+            return ['type' => 'partie', 'partieId' => $item['partieId']];
+        }
+        if ($item['type'] === 'texte') {
+            return ['type' => 'texte', 'name' => $item['name'], 'contenu' => $item['contenu']];
+        }
+        return ['type' => 'chant', 'chantId' => $item['chantId'], 'fichierId' => $item['fichierId']];
     }, loadItems($pdo, (int) $templateId));
 
     if ($items) {
@@ -627,6 +663,16 @@ function handleItemsSet(PDO $pdo): void
             $items[] = [
                 'type' => 'partie',
                 'partieId' => resolvePartieId($pdo, trim($name, "[] \t")),
+            ];
+            continue;
+        }
+
+        if (($entry['type'] ?? '') === 'texte') {
+            $content = (string) ($entry['contenu'] ?? '');
+            $items[] = [
+                'type' => 'texte',
+                'name' => mb_substr($name !== '' ? $name : 'Texte', 0, PROGRAMME_MAX_TEXT_LENGTH),
+                'contenu' => mb_substr($content, 0, 15000),
             ];
             continue;
         }
@@ -873,12 +919,13 @@ function handleItemMove(PDO $pdo): void
 }
 
 /**
- * Rewrites both link tables so positions stay contiguous and unique per programme.
+ * Rewrites all programme item tables so positions stay contiguous and unique.
  */
 function rewriteItems(PDO $pdo, int $programmeId, array $items): void
 {
     $deleteChants = $pdo->prepare('DELETE FROM `ProgrammeChant` WHERE ProgrammeID = :id');
     $deleteParties = $pdo->prepare('DELETE FROM `ProgrammePartie` WHERE ProgrammeID = :id');
+    $deleteTextes = $pdo->prepare('DELETE FROM `ProgrammeTexte` WHERE ProgrammeID = :id');
     $insertChant = $pdo->prepare(
         'INSERT INTO `ProgrammeChant` (ProgrammeID, Position, ChantID, FichierID)
          VALUES (:programme, :position, :chant, :fichier)'
@@ -887,12 +934,17 @@ function rewriteItems(PDO $pdo, int $programmeId, array $items): void
         'INSERT INTO `ProgrammePartie` (ProgrammeID, Position, PartieID)
          VALUES (:programme, :position, :partie)'
     );
+    $insertTexte = $pdo->prepare(
+        'INSERT INTO `ProgrammeTexte` (ProgrammeID, Position, Nom, Contenu)
+         VALUES (:programme, :position, :nom, :contenu)'
+    );
 
     $pdo->beginTransaction();
 
     try {
         $deleteChants->execute([':id' => $programmeId]);
         $deleteParties->execute([':id' => $programmeId]);
+        $deleteTextes->execute([':id' => $programmeId]);
 
         $position = 0;
         foreach ($items as $item) {
@@ -904,6 +956,16 @@ function rewriteItems(PDO $pdo, int $programmeId, array $items): void
                     ':position' => $position,
                     ':chant' => $item['chantId'],
                     ':fichier' => $item['fichierId'],
+                ]);
+                continue;
+            }
+
+            if ($item['type'] === 'texte') {
+                $insertTexte->execute([
+                    ':programme' => $programmeId,
+                    ':position' => $position,
+                    ':nom' => $item['name'],
+                    ':contenu' => $item['contenu'],
                 ]);
                 continue;
             }
@@ -1014,6 +1076,15 @@ function handleImportJson(PDO $pdo): void
                 $items[] = [
                     'type' => 'partie',
                     'partieId' => resolvePartieId($pdo, trim($name, "[] \t")),
+                ];
+                continue;
+            }
+
+            if (($entry['type'] ?? '') === 'texte') {
+                $items[] = [
+                    'type' => 'texte',
+                    'name' => mb_substr($name, 0, PROGRAMME_MAX_TEXT_LENGTH),
+                    'contenu' => mb_substr((string) ($entry['contenu'] ?? ''), 0, 15000),
                 ];
                 continue;
             }
@@ -1197,5 +1268,6 @@ function mapProgrammeRow(array $row): array
         'aelf' => isset($row['AELF']) && (int) $row['AELF'] === 1,
         'chantCount' => (int) ($row['ChantCount'] ?? 0),
         'partieCount' => (int) ($row['PartieCount'] ?? 0),
+        'texteCount' => (int) ($row['TexteCount'] ?? 0),
     ];
 }

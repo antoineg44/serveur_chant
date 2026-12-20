@@ -174,7 +174,10 @@ function renderProgrammes() {
     row.appendChild(createCell(programme.lieu || '-'));
     row.appendChild(createCell(programme.occasion || '-'));
     row.appendChild(createCell(programme.paroisse || '-'));
-    row.appendChild(createCell(`${programme.partieCount} partie(s), ${programme.chantCount} chant(s)`));
+    const textCount = Number(programme.texteCount || 0);
+    const programmeCountLabel = `${programme.partieCount} partie(s), ${programme.chantCount} chant(s)`
+      + (textCount ? `, ${textCount} texte(s)` : '');
+    row.appendChild(createCell(programmeCountLabel));
 
     libraryBody.appendChild(row);
   });

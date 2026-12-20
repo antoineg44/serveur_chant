@@ -160,6 +160,13 @@ if (!$autorise) {
       color: var(--ink);
     }
 
+    .messe-popup-program-text > div {
+      margin-top: 6px;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      line-height: 1.5;
+    }
+
     .messe-popup-program-song a {
       display: block;
       margin-top: 4px;
@@ -416,10 +423,11 @@ if (!$autorise) {
           output.occasion = json.occasion || '';
           output.description = json.description || '';
           output.program = Array.isArray(json.chants) ? json.chants.map((item) => ({
-            type: item.type === 'partie' ? 'partie' : 'chant',
+            type: item.type === 'partie' || item.type === 'texte' ? item.type : 'chant',
             chantId: item.chantId || '',
             name: item.name || '',
             path: item.path || '',
+            contenu: item.contenu || '',
           })) : [];
           return output;
         } catch (error) {
@@ -553,6 +561,10 @@ if (!$autorise) {
               </div>
             </div>`;
         }
+
+          if (item.type === 'texte') {
+            return `<div class="messe-popup-program-song messe-popup-program-text"><strong>${escapeHtml(item.name || 'Texte')}</strong><div>${escapeHtml(item.contenu || '')}</div></div>`;
+          }
 
         const path = String(item.path || '').trim();
         const pathMarkup = path
@@ -1080,9 +1092,14 @@ if (!$autorise) {
 
       const categoriesById = await fetchCategoriesById();
       const programme = payload.programme;
-      const program = (payload.items || []).map((item) => (item.type === 'partie'
-        ? { type: 'partie', name: item.partieNom, path: '', categorieIds: item.categorieIds || [] }
-        : {
+      const program = (payload.items || []).map((item) => {
+        if (item.type === 'partie') {
+          return { type: 'partie', name: item.partieNom, path: '', categorieIds: item.categorieIds || [] };
+        }
+        if (item.type === 'texte') {
+          return { type: 'texte', name: item.name || 'Texte', contenu: item.contenu || '' };
+        }
+        return {
           type: 'chant',
           name: item.chantNom,
           chantId: item.chantId,
@@ -1091,7 +1108,8 @@ if (!$autorise) {
             ? [item.chantPath, item.chantNom, item.audioFile].filter(Boolean).join('/')
             : '',
           categorieIds: item.categorieIds || [],
-        }));
+        };
+      });
 
       if (programme.aelf) {
         const lectures = await fetchAelfLectures(programme.date);

@@ -228,6 +228,27 @@ if (!$autorise) {
 			color: #93c5fd;
 		}
 
+		.program-text-card {
+			padding: 12px 14px;
+			border: 1px solid rgba(148, 163, 184, 0.2);
+			border-radius: 14px;
+			background: rgba(15, 23, 42, 0.78);
+			color: #e2e8f0;
+		}
+
+		.program-text-card strong {
+			display: block;
+			margin-bottom: 8px;
+			color: #bfdbfe;
+		}
+
+		.program-text-card p {
+			margin: 0;
+			white-space: pre-wrap;
+			line-height: 1.5;
+			overflow-wrap: anywhere;
+		}
+
 		.file-card {
 			display: flex;
 			align-items: center;

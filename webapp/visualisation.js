@@ -217,11 +217,12 @@ function parseProgramJson(programJson) {
   const parsed = JSON.parse(programJson);
   const entries = Array.isArray(parsed.chants)
     ? parsed.chants
-      .filter((entry) => entry && (entry.type === 'partie' || entry.type === 'chant'))
+      .filter((entry) => entry && (entry.type === 'partie' || entry.type === 'chant' || entry.type === 'texte'))
       .map((entry) => ({
         type: entry.type,
-        name: String(entry.name || '').trim() || (entry.type === 'partie' ? 'Partie' : 'Chant'),
+        name: String(entry.name || '').trim() || (entry.type === 'partie' ? 'Partie' : (entry.type === 'texte' ? 'Texte' : 'Chant')),
         path: entry.type === 'chant' ? cleanPath(entry.path || '') : '',
+        contenu: entry.type === 'texte' ? String(entry.contenu || '') : '',
       }))
     : [];
 
@@ -333,13 +334,19 @@ async function loadProgrammeFromDatabase(programmeId) {
   }
 
   const programme = payload.programme;
-  const entries = (payload.items || []).map((item) => (item.type === 'partie'
-    ? { type: 'partie', name: item.partieNom || 'Partie' }
-    : {
+  const entries = (payload.items || []).map((item) => {
+    if (item.type === 'partie') {
+      return { type: 'partie', name: item.partieNom || 'Partie' };
+    }
+    if (item.type === 'texte') {
+      return { type: 'texte', name: item.name || 'Texte', contenu: item.contenu || '' };
+    }
+    return {
       type: 'chant',
       name: item.chantNom || 'Chant',
       path: item.nomFichier ? cleanPath([item.chantPath, item.chantNom, item.nomFichier].filter(Boolean).join('/')) : '',
-    }));
+    };
+  });
 
   if (!entries.length) {
     throw new Error('Le programme ne contient aucun element exploitable.');
@@ -710,6 +717,19 @@ function renderProgramList(programEntries, currentPath, title) {
       continue;
     }
 
+    if (entry.type === 'texte') {
+      const textCard = document.createElement('article');
+      textCard.className = 'program-text-card';
+      const textTitle = document.createElement('strong');
+      textTitle.textContent = entry.name || 'Texte';
+      const textContent = document.createElement('p');
+      textContent.textContent = entry.contenu || '';
+      textCard.appendChild(textTitle);
+      textCard.appendChild(textContent);
+      programList.appendChild(textCard);
+      continue;
+    }
+
     const itemPath = cleanPath(entry.path);
     const isSelected = itemPath && itemPath === cleanPath(currentPath);
 
@@ -911,6 +931,12 @@ async function initViewer() {
   }
 
   if (!relativePdfPath) {
+    if (currentProgram && currentProgram.entries.some((entry) => entry.type === 'texte')) {
+      renderProgramList(currentProgram.entries, '', currentProgram.title);
+      document.getElementById('folder-path').textContent = '/pdf';
+      document.getElementById('file-list').innerHTML = '<div class="sidebar-empty">Ce programme contient du texte, mais aucun PDF a afficher.</div>';
+      return;
+    }
     showMessage('Le programme ne contient aucun PDF exploitable.');
     return;
   }
