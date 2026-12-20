@@ -613,7 +613,7 @@ function updateQueryForRelativePath(relativePath) {
 }
 
 async function listDirectory(path) {
-  const query = new URLSearchParams({ action: 'list', path: cleanPath(path) }).toString();
+  const query = `action=list&path=${encodeURIComponent(cleanPath(path))}`;
   const response = await fetch(`${VISUALISATION_API_URL}?${query}`, { credentials: 'include' });
   const payload = await response.json().catch(() => ({ success: false, message: 'Invalid JSON response.' }));
 

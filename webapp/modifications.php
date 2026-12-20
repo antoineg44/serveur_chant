@@ -926,10 +926,9 @@ if (!$autorise) {
         }
 
         // init :
-        (async () => {
-            await chargerParoisses();
-            await chargerProgramme();
-        })();
+        document.addEventListener('DOMContentLoaded', () => {
+            void chargerProgramme();
+        }, { once: true });
 
         // PDF Viewer functionality using iframe
         function eventChangePDF(url) {

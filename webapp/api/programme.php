@@ -473,10 +473,15 @@ function handleDetail(PDO $pdo): void
         throw new RuntimeException('Programme introuvable.');
     }
 
+    $paroisses = $pdo
+        ->query('SELECT DISTINCT `Paroisse` FROM `Programme` WHERE `Paroisse` <> \'\' ORDER BY `Paroisse` ASC')
+        ->fetchAll(PDO::FETCH_COLUMN);
+
     respondJson(200, [
         'success' => true,
         'programme' => mapProgrammeRow($programme),
         'items' => loadItems($pdo, $id),
+        'paroisses' => $paroisses,
     ]);
 }
 

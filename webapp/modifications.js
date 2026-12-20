@@ -1193,6 +1193,18 @@ async function chargerProgramme() {
     }
 
     var detail = payload.programme;
+
+    var paroisseSelect = document.getElementById('select_paroisse');
+    if (paroisseSelect) {
+        paroisseSelect.innerHTML = '<option>choisissez votre paroisse</option>';
+        (payload.paroisses || []).forEach(function(paroisse) {
+            var option = document.createElement('option');
+            option.value = paroisse;
+            option.textContent = paroisse;
+            paroisseSelect.appendChild(option);
+        });
+    }
+
     window.programme = {
         date: detail.date,
         lieu: detail.lieu,
