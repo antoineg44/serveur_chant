@@ -218,7 +218,7 @@ async function refreshPartiesList() {
 
     parties.forEach((partie) => {
       const item = document.createElement('li');
-      item.textContent = partie.nom;
+      item.textContent = partie.nom + (partie.reponse ? ' — Réponse' : '');
 
       const remove = document.createElement('button');
       remove.type = 'button';
@@ -249,7 +249,10 @@ partieCreateForm.addEventListener('submit', async (event) => {
   event.preventDefault();
 
   try {
-    await programmeApi('partie_save', { nom: partieCreateForm.elements.nom.value.trim() }, 'POST');
+    await programmeApi('partie_save', {
+      nom: partieCreateForm.elements.nom.value.trim(),
+      reponse: partieCreateForm.elements.reponse.checked ? '1' : '0'
+    }, 'POST');
     partieCreateForm.reset();
     await refreshPartiesList();
   } catch (error) {

@@ -302,6 +302,9 @@ if (!$autorise) {
         <label>Nouvelle partie
           <input type="text" name="nom" maxlength="255" required />
         </label>
+        <label>
+          <input type="checkbox" name="reponse" value="1" /> Partie de type réponse
+        </label>
       </div>
       <div class="library-dialog-actions">
         <button type="submit" class="btn">Ajouter</button>

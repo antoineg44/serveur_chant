@@ -187,10 +187,16 @@ function ensureSchema(PDO $pdo): void
         'CREATE TABLE IF NOT EXISTS `Partie` (
             `ID` INT UNSIGNED NOT NULL AUTO_INCREMENT,
             `Nom` VARCHAR(255) NOT NULL,
+            `Reponse` TINYINT(1) NOT NULL DEFAULT 0,
             PRIMARY KEY (`ID`),
             UNIQUE KEY `uq_partie_nom` (`Nom`(191))
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
+
+    $hasReponse = $pdo->query('SHOW COLUMNS FROM `Partie` LIKE \'Reponse\'')->fetch();
+    if ($hasReponse === false) {
+        $pdo->exec('ALTER TABLE `Partie` ADD COLUMN `Reponse` TINYINT(1) NOT NULL DEFAULT 0');
+    }
 
     $pdo->exec(
         'CREATE TABLE IF NOT EXISTS `ProgrammeChant` (
@@ -490,8 +496,8 @@ function loadItems(PDO $pdo, int $programmeId): array
     $chants->execute([':id' => $programmeId]);
 
     $parties = $pdo->prepare(
-        'SELECT pp.Position, pp.PartieID, pa.Nom AS PartieNom,
-                (SELECT GROUP_CONCAT(pc2.CategorieID ORDER BY pc2.CategorieID SEPARATOR \',\')
+        'SELECT pp.Position, pp.PartieID, pa.Nom AS PartieNom, pa.Reponse,
+                (SELECT GROUP_CONCAT(pc2.CategorieID ORDER BY pc2.CategorieID SEPARATOR \'\,\')
                  FROM `PartieCategorie` pc2 WHERE pc2.PartieID = pa.ID) AS CategorieIds
          FROM `ProgrammePartie` pp
          INNER JOIN `Partie` pa ON pa.ID = pp.PartieID
@@ -530,6 +536,7 @@ function loadItems(PDO $pdo, int $programmeId): array
             'position' => (int) $row['Position'],
             'partieId' => (int) $row['PartieID'],
             'partieNom' => (string) $row['PartieNom'],
+            'reponse' => (bool) ((int) $row['Reponse']),
             'categorieIds' => $row['CategorieIds'] === null
                 ? []
                 : array_map('intval', explode(',', (string) $row['CategorieIds'])),
@@ -715,13 +722,14 @@ function handleProgrammeDelete(PDO $pdo): void
 
 function handleParties(PDO $pdo): void
 {
-    $rows = $pdo->query('SELECT ID, Nom FROM `Partie` ORDER BY Nom ASC')->fetchAll();
+    $rows = $pdo->query('SELECT ID, Nom, Reponse FROM `Partie` ORDER BY Nom ASC')->fetchAll();
 
     respondJson(200, [
         'success' => true,
         'parties' => array_map(static fn (array $row): array => [
             'id' => (int) $row['ID'],
             'nom' => (string) $row['Nom'],
+            'reponse' => (bool) ((int) $row['Reponse']),
         ], $rows),
     ]);
 }
@@ -730,18 +738,19 @@ function handlePartieSave(PDO $pdo): void
 {
     $id = nullableInt('id', 1, PHP_INT_MAX);
     $nom = textValue('nom');
+    $reponse = requestValue('reponse') === '1' ? 1 : 0;
 
     if ($nom === '') {
         throw new RuntimeException('Le nom de la partie est obligatoire.');
     }
 
     if ($id === null) {
-        $statement = $pdo->prepare('INSERT INTO `Partie` (Nom) VALUES (:nom)');
-        $statement->execute([':nom' => $nom]);
+        $statement = $pdo->prepare('INSERT INTO `Partie` (Nom, Reponse) VALUES (:nom, :reponse)');
+        $statement->execute([':nom' => $nom, ':reponse' => $reponse]);
         $id = (int) $pdo->lastInsertId();
     } else {
-        $statement = $pdo->prepare('UPDATE `Partie` SET Nom = :nom WHERE ID = :id');
-        $statement->execute([':nom' => $nom, ':id' => $id]);
+        $statement = $pdo->prepare('UPDATE `Partie` SET Nom = :nom, Reponse = :reponse WHERE ID = :id');
+        $statement->execute([':nom' => $nom, ':reponse' => $reponse, ':id' => $id]);
     }
 
     respondJson(200, [
@@ -769,7 +778,7 @@ function handlePartieDelete(PDO $pdo): void
 function handlePartieCategories(PDO $pdo): void
 {
     $parties = $pdo->query(
-        'SELECT p.ID, p.Nom,
+        'SELECT p.ID, p.Nom, p.Reponse,
                 (SELECT GROUP_CONCAT(pc.CategorieID ORDER BY pc.CategorieID SEPARATOR \',\')
                  FROM `PartieCategorie` pc WHERE pc.PartieID = p.ID) AS CategorieIds
          FROM `Partie` p
@@ -783,6 +792,7 @@ function handlePartieCategories(PDO $pdo): void
         'parties' => array_map(static fn (array $row): array => [
             'id' => (int) $row['ID'],
             'nom' => (string) $row['Nom'],
+            'reponse' => (bool) ((int) $row['Reponse']),
             'categorieIds' => $row['CategorieIds'] === null
                 ? []
                 : array_map('intval', explode(',', (string) $row['CategorieIds'])),

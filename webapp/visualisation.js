@@ -336,7 +336,7 @@ async function loadProgrammeFromDatabase(programmeId) {
   const programme = payload.programme;
   const entries = (payload.items || []).map((item) => {
     if (item.type === 'partie') {
-      return { type: 'partie', name: item.partieNom || 'Partie' };
+      return { type: 'partie', name: item.partieNom || 'Partie', reponse: Boolean(item.reponse) };
     }
     if (item.type === 'texte') {
       return { type: 'texte', name: item.name || 'Texte', contenu: item.contenu || '' };
