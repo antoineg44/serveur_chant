@@ -1094,7 +1094,7 @@ if (!$autorise) {
       const programme = payload.programme;
       const program = (payload.items || []).map((item) => {
         if (item.type === 'partie') {
-          return { type: 'partie', name: item.partieNom, path: '', categorieIds: item.categorieIds || [], reponse: Boolean(item.reponse) };
+          return { type: 'partie', name: item.partieNom, path: '', categorieIds: item.categorieIds || [], reponse: Boolean(item.reponse), lecture: Boolean(item.lecture) };
         }
         if (item.type === 'texte') {
           return { type: 'texte', name: item.name || 'Texte', contenu: item.contenu || '' };

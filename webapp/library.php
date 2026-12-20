@@ -305,6 +305,9 @@ if (!$autorise) {
         <label>
           <input type="checkbox" name="reponse" value="1" /> Partie de type réponse
         </label>
+        <label>
+          <input type="checkbox" name="lecture" value="1" /> Partie de type lecture
+        </label>
       </div>
       <div class="library-dialog-actions">
         <button type="submit" class="btn">Ajouter</button>

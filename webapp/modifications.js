@@ -1107,7 +1107,7 @@ async function chargerProgramme() {
         aelf: Boolean(detail.aelf),
         chants: (payload.items || []).map(function(item) {
             if (item.type === 'partie') {
-                return { type: 'partie', name: item.partieNom, reponse: Boolean(item.reponse) };
+                return { type: 'partie', name: item.partieNom, reponse: Boolean(item.reponse), lecture: Boolean(item.lecture) };
             }
             if (item.type === 'texte') {
                 return { type: 'texte', name: item.name, contenu: item.contenu || '' };
