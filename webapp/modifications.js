@@ -133,6 +133,7 @@ function appendAelfReadingTexte(section, type, title, content) {
         if (nameInput && contentInput
             && nameInput.value.trim() === title.trim()
             && contentInput.value === content) {
+            textRows[i].setAttribute('data-aelf-texte', type);
             return;
         }
     }
@@ -203,7 +204,29 @@ async function chargerLecturesAelf(markChanged) {
     var dateField = document.getElementById('programme_date');
     if (!dateField || !dateField.value) return;
 
+    removeExistingAelfTextes();
+
     try {
+        var partiesResponse = await fetch(getProgrammeApiUrl() + '?action=parties', { credentials: 'include' });
+        var partiesPayload = await partiesResponse.json().catch(function() { return null; });
+        if (partiesResponse.ok && partiesPayload && partiesPayload.success) {
+            var partyFlags = {};
+            (partiesPayload.parties || []).forEach(function(partie) {
+                partyFlags[partie.nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()] = partie;
+            });
+
+            document.querySelectorAll('section[id^="part_"]').forEach(function(section) {
+                var title = section.querySelector("h1[id^='h1_']");
+                if (!title) return;
+                var key = title.textContent.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+                var partie = partyFlags[key];
+                if (partie) {
+                    section.setAttribute('data-partie-reponse', partie.reponse ? 'true' : 'false');
+                    section.setAttribute('data-partie-lecture', partie.lecture ? 'true' : 'false');
+                }
+            });
+        }
+
         var response = await fetch('https://api.aelf.org/v1/messes/' + dateField.value + '/france');
         var payload = await response.json().catch(function() { return null; });
         if (!response.ok || !payload || !Array.isArray(payload.messes) || !payload.messes.length) {

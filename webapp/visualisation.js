@@ -270,10 +270,7 @@ async function loadProgramDefinition(programUrl) {
   let text = '';
 
   if (relativeProgramPath) {
-    const query = new URLSearchParams({
-      action: 'download',
-      path: relativeProgramPath,
-    }).toString();
+    const query = `action=download&path=${encodeURIComponent(relativeProgramPath)}`;
     const response = await fetch(`${VISUALISATION_API_URL}?${query}`, { credentials: 'include' });
     if (response.status === 401) {
       redirectToLogin();
@@ -442,11 +439,8 @@ function buildPdfFileUrl(relativePdfPath) {
 }
 
 function buildProtectedPdfUrl(relativePdfPath) {
-  const params = new URLSearchParams({
-    action: 'download',
-    path: cleanPath(relativePdfPath),
-  });
-  return `${VISUALISATION_API_URL}?${params.toString()}`;
+  const relativePath = encodeURIComponent(cleanPath(relativePdfPath));
+  return `${VISUALISATION_API_URL}?action=download&path=${relativePath}`;
 }
 
 async function resolveChantId(relativeFilePath) {
