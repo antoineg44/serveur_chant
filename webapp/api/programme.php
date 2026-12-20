@@ -487,7 +487,7 @@ function loadItems(PDO $pdo, int $programmeId): array
 {
     $chants = $pdo->prepare(
         'SELECT pc.Position, pc.ChantID, pc.FichierID, c.Nom AS ChantNom, c.Path AS ChantPath, f.NomFichier,
-                (SELECT GROUP_CONCAT(cc.CategorieID ORDER BY cc.CategorieID SEPARATOR \,\')
+                (SELECT GROUP_CONCAT(cc.CategorieID ORDER BY cc.CategorieID SEPARATOR \',\')
                  FROM `ChantCategorie` cc WHERE cc.ChantID = c.ID) AS CategorieIds,
                 (SELECT f2.NomFichier FROM `Fichier` f2
                  WHERE f2.ChantID = c.ID AND f2.Supprimer = 0
@@ -503,7 +503,7 @@ function loadItems(PDO $pdo, int $programmeId): array
 
     $parties = $pdo->prepare(
         'SELECT pp.Position, pp.PartieID, pa.Nom AS PartieNom, pa.Reponse, pa.Lecture,
-                (SELECT GROUP_CONCAT(pc2.CategorieID ORDERED BY pc2.CategorieID SEPARATOR \'\,\')
+                (SELECT GROUP_CONCAT(pc2.CategorieID ORDER BY pc2.CategorieID SEPARATOR \',\')
                  FROM `PartieCategorie` pc2 WHERE pc2.PartieID = pa.ID) AS CategorieIds
          FROM `ProgrammePartie` pp
          INNER JOIN `Partie` pa ON pa.ID = pp.PartieID
