@@ -559,7 +559,7 @@ function initFormulaire()
 function add_section(partie, chants) {
     return '<section id="part_'+codage_path_javascript(partie.name)+'">\
     <div class="href-target" id="'+codage_path_javascript(partie.name)+'_link"></div>\
-    <div id="" onclick="" ondblclick="">\
+    <div id="" class="entete" onclick="" ondblclick="">\
         <div class="row">\
             <div class="column"><h1>\
                 <div class="row"><div class="column"><img src="../components/icons/double_note.svg" style="height:1em">\
@@ -581,10 +581,7 @@ function add_section(partie, chants) {
     <details>\
         <summary>\
             <div class="toggle-code" onclick="add_new_chant(this)">+ Ajouter un chant en plus</div>\
-            <div class="toggle-code" onclick="add_new_part(this)">\
-                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather feather-code">\
-                    <polyline points="16 18 22 12 16 6" /><polyline points="8 6 2 12 8 18" />\
-                </svg>Ajouter une partie ci-dessous</div>\
+            <div class="toggle-code" onclick="add_new_part(this)">< > Ajouter une partie ci-dessous</div>\
         </summary>\
     </details>\
 </section>';
