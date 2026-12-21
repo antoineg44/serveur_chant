@@ -865,7 +865,7 @@ if (!$autorise) {
                     </div>
                 </div>
             </div>
-            <iframe id="pdf-visualisation-viewer" class="pdf-viewer-container" src="./visualisation.php?lien=Doxologie/Amen, gloire et louange/Amen, gloire et louange_v8.pdf" style="width:100%;height:100%;border:none;"></iframe>
+            <iframe id="pdf-visualisation-viewer" class="pdf-viewer-container" srcdoc="&lt;!DOCTYPE html&gt;&lt;html lang='fr'&gt;&lt;head&gt;&lt;title&gt;Apercu PDF&lt;/title&gt;&lt;/head&gt;&lt;body&gt;&lt;/body&gt;&lt;/html&gt;" style="width:100%;height:100%;border:none;"></iframe>
         </div>
         </div>
     </div>
@@ -932,16 +932,11 @@ if (!$autorise) {
 
         // PDF Viewer functionality using iframe
         function eventChangePDF(url) {
-            console.log("eventChangePDF : " + url);
-            var if1 = document.getElementById("pdf-visualisation-viewer");
-            var fc = (if1.contentWindow || if1.contentDocument);
-            /*fc.document.dispatchEvent(new CustomEvent("eventChangePDF", {
-                detail: { file: url }
-            }));*/
-            document.getElementById("pdf-visualisation-viewer").src = "./visualisation.php?lien=" + url;
+            const iframe = document.getElementById("pdf-visualisation-viewer");
+            iframe.src = "./visualisation.php?" + new URLSearchParams({ lien: url }).toString();
+            iframe.removeAttribute("srcdoc");
             // Store last loaded PDF URL for external open
             window.lastLoadedPdfUrl = url;
-            console.log("PDF change event sent");
         }
 
         // Load PDF from URL
@@ -961,7 +956,7 @@ if (!$autorise) {
             body.classList.add('pdf-visible');
             mainContainer.classList.add('pdf-visible');
             
-            eventChangePDF(encodeURI(pdfUrl));
+            eventChangePDF(pdfUrl);
         }
 
         // Make function globally available for clicks
