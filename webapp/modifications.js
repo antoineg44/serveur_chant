@@ -203,7 +203,8 @@ async function chargerLecturesAelf(markChanged) {
         var lectures = payload.messes[0].lectures || [];
         var byType = {
             lecture_1: lectures.find(function(l) { return l.type === 'lecture_1'; }),
-            psaume: lectures.find(function(l) { return l.type === 'psaume'; }),
+            psaume: lectures.find(function(l) { return l.type === 'psaume'; })
+                || lectures.find(function(l) { return l.type === 'cantique'; }),
             lecture_2: lectures.find(function(l) { return l.type === 'lecture_2'; }),
             evangile: lectures.find(function(l) { return l.type === 'evangile'; })
         };
