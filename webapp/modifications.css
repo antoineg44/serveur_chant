@@ -819,6 +819,19 @@ table {
     cursor: pointer
 }
 
+.programme-part-icons {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25em;
+    margin-right: 0.6em;
+    vertical-align: middle;
+}
+
+.programme-part-icons[hidden],
+.programme-part-icons img[hidden] {
+    display: none;
+}
+
 .programme-texte-row {
     margin: 18px 0;
     padding: 14px;
@@ -839,6 +852,37 @@ table {
 
 .programme-texte-title input {
     margin: 0;
+}
+
+.programme-texte-edit,
+.programme-texte-validate {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #176f56;
+    cursor: pointer;
+    font-size: 20px;
+}
+
+.programme-texte-edit img {
+    width: 1.2em;
+    height: 1.2em;
+}
+
+.programme-texte-edit[hidden],
+.programme-texte-validate[hidden] {
+    display: none;
+}
+
+.programme-texte-row input[readonly],
+.programme-texte-row textarea[readonly] {
+    cursor: default;
+    background: transparent;
 }
 
 .programme-texte-heading .button {
