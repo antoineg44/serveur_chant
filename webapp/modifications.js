@@ -630,11 +630,56 @@ function updatePartieIcons() {
     });
 }
 
+function partieItems(section) {
+    return Array.from(section.querySelectorAll('div[id^="chant_"], div[data-programme-texte]'));
+}
+
+function updatePartieItemOrder() {
+    document.querySelectorAll('section[id^="part_"]').forEach(function(section) {
+        var items = partieItems(section);
+        items.forEach(function(item, index) {
+            var up = item.querySelector('.programme-item-up');
+            var down = item.querySelector('.programme-item-down');
+            if (up) up.disabled = index === 0;
+            if (down) down.disabled = index === items.length - 1;
+        });
+    });
+}
+
+function movePartieItem(button, direction) {
+    var item = button.closest('div[id^="chant_"], div[data-programme-texte]');
+    var section = item && item.closest('section[id^="part_"]');
+    if (!section) return;
+
+    var items = partieItems(section);
+    var index = items.indexOf(item);
+    var target = items[index + direction];
+    if (index < 0 || !target) return;
+
+    if (direction < 0) target.before(item);
+    else target.after(item);
+    updatePartieItemOrder();
+    markAsChanged();
+    if (!button.disabled) button.focus();
+    else item.querySelector(direction < 0 ? '.programme-item-down' : '.programme-item-up').focus();
+}
+
+function partieItemOrderMarkup() {
+    return '<div class="column programme-item-order">\
+        <button type="button" class="programme-item-up" title="Monter cet élément" aria-label="Monter cet élément" onclick="movePartieItem(this, -1)" disabled>&#8593;</button>\
+        <button type="button" class="programme-item-down" title="Descendre cet élément" aria-label="Descendre cet élément" onclick="movePartieItem(this, 1)" disabled>&#8595;</button>\
+    </div>';
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     var page = document.querySelector('.demo-page');
     if (!page) return;
-    new MutationObserver(updatePartieIcons).observe(page, { childList: true, subtree: true });
+    new MutationObserver(function() {
+        updatePartieIcons();
+        updatePartieItemOrder();
+    }).observe(page, { childList: true, subtree: true });
     updatePartieIcons();
+    updatePartieItemOrder();
 });
 
 function add_section(partie, chants) {
@@ -706,6 +751,7 @@ function add_chant(chant, modification_visible=false) {
                     style="height:1.2em;right:0px;margin-right:8px" onclick="edit_chant(this)"></div>\
             <div class="column"><img class="button" src="../components/icons/delete.png"\
                     style="height:1.2em;right:0px;margin-right:8px" onclick="delete_chant(this)"></div>\
+                '+partieItemOrderMarkup()+'\
             <!--<div class="column" style="margin-left:10px"><img src="../components/icons/up-arrow.png"\
                     style="height:1.2em;right:0px;margin-right:8px" onclick="move_up_chant(this)"></div>\
             <div class="column" style="margin-left:10px"><img src="../components/icons/down-arrow.png"\
@@ -739,11 +785,12 @@ function add_texte(texte) {
     return '<div id="'+rowId+'" class="programme-texte-row" data-programme-texte'+aelfType+'>\
         <div class="row programme-texte-heading">\
             <div class="column"><img src="../components/icons/doc.png" style="height:1em" alt="Texte"></div>\
-            <div class="column programme-texte-title"><input type="text" class="programme-texte-name" value="'+title+'" aria-label="Titre du texte" readonly oninput="markAsChanged()"></div>\
+            <div class="column programme-texte-title"><span class="programme-texte-name-display">'+title+'</span><input type="text" class="programme-texte-name" value="'+title+'" aria-label="Titre du texte" readonly hidden oninput="markAsChanged()"></div>\
             <div class="column"><button type="button" class="programme-texte-edit" title="Modifier le texte" aria-label="Modifier le texte" onclick="setTexteEditing(this, true)"><img src="../components/icons/edit.png" alt=""></button><button type="button" class="programme-texte-validate" title="Valider les modifications" aria-label="Valider les modifications" onclick="setTexteEditing(this, false)" hidden>&#10003;</button></div>\
             <div class="column"><img class="button" src="../components/icons/delete.png" style="height:1.2em;margin-right:8px" alt="Supprimer" onclick="delete_texte(this)"></div>\
+            '+partieItemOrderMarkup()+'\
         </div>\
-        <div class="nice-form-group programme-texte-body"><label>Contenu du texte</label><textarea class="programme-texte-content" rows="5" maxlength="15000" placeholder="Saisissez le texte du chant" readonly oninput="markAsChanged()">'+content+'</textarea></div>\
+        <div class="nice-form-group programme-texte-body"><label>Contenu du texte</label><div class="programme-texte-content-display">'+content+'</div><textarea class="programme-texte-content" rows="5" maxlength="15000" placeholder="Saisissez le texte du chant" readonly hidden oninput="markAsChanged()">'+content+'</textarea></div>\
     </div>';
 }
 
@@ -753,8 +800,18 @@ function setTexteEditing(element, editing) {
 
     var title = row.querySelector('.programme-texte-name');
     var content = row.querySelector('.programme-texte-content');
+    var titleDisplay = row.querySelector('.programme-texte-name-display');
+    var contentDisplay = row.querySelector('.programme-texte-content-display');
+    if (!editing) {
+        titleDisplay.textContent = title.value;
+        contentDisplay.textContent = content.value;
+    }
     title.readOnly = !editing;
     content.readOnly = !editing;
+    title.hidden = !editing;
+    content.hidden = !editing;
+    titleDisplay.hidden = editing;
+    contentDisplay.hidden = editing;
     row.querySelector('.programme-texte-edit').hidden = editing;
     row.querySelector('.programme-texte-validate').hidden = !editing;
 
@@ -863,7 +920,7 @@ function add_new_chant(element) {
     //let parser = new DOMParser();
     //let doc = parser.parseFromString(add_chant(chant), 'text/html');
     if(document.getElementById("list_"+id_part)) {
-        document.getElementById("list_"+id_part).innerHTML += add_chant(chant, true);
+        document.getElementById("list_"+id_part).insertAdjacentHTML('beforeend', add_chant(chant, true));
     }
     else {
         document.getElementById("doc_"+id_part).innerHTML = '<div class="nice-form-group" id="list_'+id_part+'">' + add_chant(chant,true) + '</div>';
