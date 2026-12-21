@@ -790,7 +790,7 @@ function add_texte(texte) {
             <div class="column"><img class="button" src="../components/icons/delete.png" style="height:1.2em;margin-right:8px" alt="Supprimer" onclick="delete_texte(this)"></div>\
             '+partieItemOrderMarkup()+'\
         </div>\
-        <div class="nice-form-group programme-texte-body"><label>Contenu du texte</label><div class="programme-texte-content-display">'+content+'</div><textarea class="programme-texte-content" rows="5" maxlength="15000" placeholder="Saisissez le texte du chant" readonly hidden oninput="markAsChanged()">'+content+'</textarea></div>\
+        <div class="nice-form-group programme-texte-body"><div class="programme-texte-content-display">'+content+'</div><textarea class="programme-texte-content" rows="5" maxlength="15000" placeholder="Saisissez le texte du chant" readonly hidden oninput="markAsChanged()">'+content+'</textarea></div>\
     </div>';
 }
 
