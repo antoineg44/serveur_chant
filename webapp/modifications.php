@@ -334,13 +334,6 @@ if (!$autorise) {
                     </div>
 
                     <div class="nice-form-group">
-                        <input type="checkbox" id="check-reponses" class="switch" />
-                        <label for="check-reponses">
-                            Réponses
-                        </label>
-                    </div>
-
-                    <div class="nice-form-group">
                         <input type="checkbox" id="programme_aelf" class="switch" />
                         <label for="programme_aelf">
                             AELF
