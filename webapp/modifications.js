@@ -1141,12 +1141,6 @@ function collectProgramChantsFromDom() {
             });
         });
 
-        // A partie made up solely of AELF readings is transient and shouldn't be saved, except "Psaume".
-        var hasOnlyAelfReadings = programRows.length > 0 && realItems.length === 0;
-        if (hasOnlyAelfReadings && partName.toLowerCase() !== 'psaume') {
-            return;
-        }
-
         if (partTitle) {
             chants.push({ type: "partie", name: partName });
         }
