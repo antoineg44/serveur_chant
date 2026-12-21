@@ -157,6 +157,19 @@ if (!$autorise) {
 			background: rgba(51, 65, 85, 0.98);
 		}
 
+		.sidebar-toggle[aria-pressed="true"] {
+			border-color: #34d399;
+			background: #065f46;
+			color: #ffffff;
+		}
+
+		.program-actions {
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: flex-end;
+			gap: 8px;
+		}
+
 		.sidebar-toggle-floating,
 		.program-sidebar-toggle-floating {
 			position: fixed;
@@ -229,23 +242,85 @@ if (!$autorise) {
 		}
 
 		.program-text-card {
+			display: block;
+			width: 100%;
 			padding: 12px 14px;
 			border: 1px solid rgba(148, 163, 184, 0.2);
 			border-radius: 14px;
 			background: rgba(15, 23, 42, 0.78);
-			color: #e2e8f0;
-		}
-
-		.program-text-card strong {
-			display: block;
-			margin-bottom: 8px;
 			color: #bfdbfe;
+			font: inherit;
+			font-weight: 600;
+			text-align: left;
+			overflow-wrap: anywhere;
+			cursor: pointer;
 		}
 
-		.program-text-card p {
+		.program-text-card:hover {
+			border-color: rgba(96, 165, 250, 0.45);
+			background: rgba(30, 41, 59, 0.96);
+		}
+
+		.program-text-dialog {
+			width: min(640px, calc(100vw - 32px));
+			max-height: calc(100dvh - 32px);
+			padding: 0;
+			border: 1px solid #cbd5e1;
+			border-radius: 8px;
+			background: #ffffff;
+			color: #1f2937;
+		}
+
+		.program-text-dialog::backdrop {
+			background: rgba(2, 6, 23, 0.7);
+		}
+
+		.program-text-dialog-layout {
+			display: flex;
+			flex-direction: column;
+			max-height: calc(100dvh - 34px);
+		}
+
+		.program-text-dialog-head {
+			display: flex;
+			align-items: flex-start;
+			gap: 16px;
+			padding: 16px 20px;
+			border-bottom: 1px solid #e2e8f0;
+		}
+
+		.program-text-dialog-head h2 {
+			flex: 1;
+			min-width: 0;
 			margin: 0;
+			font-size: 1.1rem;
+			line-height: 1.4;
+			overflow-wrap: anywhere;
+		}
+
+		.program-text-dialog-close {
+			width: 32px;
+			height: 32px;
+			padding: 0;
+			border: 0;
+			border-radius: 4px;
+			background: transparent;
+			color: #475569;
+			font-size: 1.5rem;
+			line-height: 1;
+			cursor: pointer;
+		}
+
+		.program-text-dialog-close:hover {
+			background: #e2e8f0;
+		}
+
+		.program-text-dialog-content {
+			margin: 0;
+			padding: 20px;
+			overflow: auto;
 			white-space: pre-wrap;
-			line-height: 1.5;
+			line-height: 1.6;
 			overflow-wrap: anywhere;
 		}
 
@@ -497,7 +572,8 @@ if (!$autorise) {
 					<h2>Programme</h2>
 					<p id="program-path">Aucun programme charge</p>
 				</div>
-				<div style="display: flex; gap: 8px;">
+				<div class="program-actions">
+					<button id="program-direct" class="sidebar-toggle" type="button" aria-pressed="false" title="Afficher les parties de réponse">Direct</button>
 					<button id="program-info" class="sidebar-toggle" type="button" title="Informations">Infos</button>
 					<button id="program-toggle" class="sidebar-toggle" type="button" aria-controls="program-list" aria-expanded="true">Masquer</button>
 				</div>
@@ -525,6 +601,16 @@ if (!$autorise) {
 	</div>
 	<button id="sidebar-toggle-floating" class="sidebar-toggle-floating" type="button" aria-controls="file-list" aria-expanded="false">Afficher les fichiers</button>
 	<button id="program-toggle-floating" class="program-sidebar-toggle-floating" type="button" aria-controls="program-list" aria-expanded="false" hidden>Afficher le programme</button>
+
+	<dialog id="program-text-dialog" class="program-text-dialog" aria-labelledby="program-text-title">
+		<div class="program-text-dialog-layout">
+			<div class="program-text-dialog-head">
+				<h2 id="program-text-title"></h2>
+				<form method="dialog"><button type="submit" class="program-text-dialog-close" title="Fermer" aria-label="Fermer">&times;</button></form>
+			</div>
+			<p id="program-text-content" class="program-text-dialog-content"></p>
+		</div>
+	</dialog>
 
 	<div id="message" class="message" aria-live="polite">
 		<div class="message-card">
