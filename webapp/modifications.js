@@ -671,15 +671,68 @@ function partieItemOrderMarkup() {
     </div>';
 }
 
+var observedProgrammeTexteBodies = new WeakSet();
+var programmeTexteResizeObserver = typeof ResizeObserver === 'function'
+    ? new ResizeObserver(function(entries) {
+        entries.forEach(function(entry) {
+            var row = entry.target.closest('[data-programme-texte]');
+            if (row) updateProgrammeTextePreview(row);
+        });
+    })
+    : null;
+
+function updateProgrammeTextePreview(row) {
+    var display = row.querySelector('.programme-texte-content-display');
+    var button = row.querySelector('.programme-texte-expand');
+    if (!display || !button) return;
+
+    if (display.hidden) {
+        button.hidden = true;
+        return;
+    }
+    if (!display.getClientRects().length) return;
+
+    var lineHeight = parseFloat(window.getComputedStyle(display).lineHeight);
+    var isLong = display.scrollHeight > Math.ceil(lineHeight * 6);
+    if (!isLong && row.classList.contains('is-texte-expanded')) {
+        row.classList.remove('is-texte-expanded');
+        button.setAttribute('aria-expanded', 'false');
+        button.textContent = 'Afficher la suite';
+    }
+    if (button.hidden !== !isLong) button.hidden = !isLong;
+}
+
+function updateProgrammeTextePreviews() {
+    document.querySelectorAll('[data-programme-texte]').forEach(function(row) {
+        var body = row.querySelector('.programme-texte-body');
+        if (body && programmeTexteResizeObserver && !observedProgrammeTexteBodies.has(body)) {
+            observedProgrammeTexteBodies.add(body);
+            programmeTexteResizeObserver.observe(body);
+        }
+        updateProgrammeTextePreview(row);
+    });
+}
+
+function toggleProgrammeTexte(element) {
+    var row = element.closest('[data-programme-texte]');
+    if (!row) return;
+    var expanded = row.classList.toggle('is-texte-expanded');
+    element.setAttribute('aria-expanded', String(expanded));
+    element.textContent = expanded ? 'Afficher moins' : 'Afficher la suite';
+}
+
 document.addEventListener('DOMContentLoaded', function() {
     var page = document.querySelector('.demo-page');
     if (!page) return;
     new MutationObserver(function() {
         updatePartieIcons();
         updatePartieItemOrder();
+        updateProgrammeTextePreviews();
     }).observe(page, { childList: true, subtree: true });
     updatePartieIcons();
     updatePartieItemOrder();
+    updateProgrammeTextePreviews();
+    window.addEventListener('resize', updateProgrammeTextePreviews);
 });
 
 function add_section(partie, chants) {
@@ -790,7 +843,7 @@ function add_texte(texte) {
             <div class="column"><img class="button" src="../components/icons/delete.png" style="height:1.2em;margin-right:8px" alt="Supprimer" onclick="delete_texte(this)"></div>\
             '+partieItemOrderMarkup()+'\
         </div>\
-        <div class="nice-form-group programme-texte-body"><div class="programme-texte-content-display">'+content+'</div><textarea class="programme-texte-content" rows="5" maxlength="15000" placeholder="Saisissez le texte du chant" readonly hidden oninput="markAsChanged()">'+content+'</textarea></div>\
+        <div class="nice-form-group programme-texte-body"><div id="'+rowId+'-content" class="programme-texte-content-display">'+content+'</div><button type="button" class="programme-texte-expand" aria-controls="'+rowId+'-content" aria-expanded="false" onclick="toggleProgrammeTexte(this)" hidden>Afficher la suite</button><textarea class="programme-texte-content" rows="5" maxlength="15000" placeholder="Saisissez le texte du chant" readonly hidden oninput="markAsChanged()">'+content+'</textarea></div>\
     </div>';
 }
 
@@ -814,6 +867,7 @@ function setTexteEditing(element, editing) {
     contentDisplay.hidden = editing;
     row.querySelector('.programme-texte-edit').hidden = editing;
     row.querySelector('.programme-texte-validate').hidden = !editing;
+    updateProgrammeTextePreview(row);
 
     if (editing) title.focus();
 }
