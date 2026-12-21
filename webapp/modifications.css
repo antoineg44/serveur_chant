@@ -893,8 +893,29 @@ table {
 
 .programme-texte-content-display {
     line-height: 1.5;
+    max-height: 9em;
+    overflow: hidden;
     overflow-wrap: anywhere;
     white-space: pre-wrap;
+}
+
+.is-texte-expanded .programme-texte-content-display {
+    max-height: none;
+}
+
+.programme-texte-expand {
+    margin-top: 8px;
+    padding: 2px 0;
+    border: 0;
+    background: transparent;
+    color: #176f56;
+    cursor: pointer;
+    font: inherit;
+    font-weight: 500;
+}
+
+.programme-texte-expand:hover {
+    text-decoration: underline;
 }
 
 .programme-texte-row [hidden] {
