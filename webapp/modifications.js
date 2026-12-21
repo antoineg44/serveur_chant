@@ -1,5 +1,6 @@
 chant_modified = null;
 var hasUnsavedChanges = false;
+var aelfRequestId = 0;
 
 /**
  * Règles décrivant les éléments à ajouter lorsque « Réponses » est coché.
@@ -201,34 +202,18 @@ function insertAelfSection(type, name, lecture, referenceSection, position) {
 async function chargerLecturesAelf(markChanged) {
     if (markChanged === undefined) markChanged = true;
 
+    var requestId = ++aelfRequestId;
     var dateField = document.getElementById('programme_date');
-    if (!dateField || !dateField.value) return;
-
-    removeExistingAelfTextes();
+    if (!dateField || !dateField.value) {
+        if (markChanged) alert('Choisissez une date pour charger les lectures AELF.');
+        return;
+    }
+    var date = dateField.value;
 
     try {
-        var partiesResponse = await fetch(getProgrammeApiUrl() + '?action=parties', { credentials: 'include' });
-        var partiesPayload = await partiesResponse.json().catch(function() { return null; });
-        if (partiesResponse.ok && partiesPayload && partiesPayload.success) {
-            var partyFlags = {};
-            (partiesPayload.parties || []).forEach(function(partie) {
-                partyFlags[partie.nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()] = partie;
-            });
-
-            document.querySelectorAll('section[id^="part_"]').forEach(function(section) {
-                var title = section.querySelector("h1[id^='h1_']");
-                if (!title) return;
-                var key = title.textContent.trim().normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-                var partie = partyFlags[key];
-                if (partie) {
-                    section.setAttribute('data-partie-reponse', partie.reponse ? 'true' : 'false');
-                    section.setAttribute('data-partie-lecture', partie.lecture ? 'true' : 'false');
-                }
-            });
-        }
-
-        var response = await fetch('https://api.aelf.org/v1/messes/' + dateField.value + '/france');
+        var response = await fetch('https://api.aelf.org/v1/messes/' + date + '/france');
         var payload = await response.json().catch(function() { return null; });
+        if (requestId !== aelfRequestId || !document.getElementById('programme_aelf').checked || dateField.value !== date) return;
         if (!response.ok || !payload || !Array.isArray(payload.messes) || !payload.messes.length) {
             throw new Error('Lectures indisponibles pour cette date.');
         }
@@ -241,6 +226,7 @@ async function chargerLecturesAelf(markChanged) {
             evangile: lectures.find(function(l) { return l.type === 'evangile'; })
         };
 
+        var readingsToInsert = [];
         document.querySelectorAll('section[id^="part_"]').forEach(function(section) {
             var container = section.querySelector('[id^="doc_"]');
             if (container) {
@@ -254,9 +240,10 @@ async function chargerLecturesAelf(markChanged) {
             var normalized = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
             var isLecture = section.getAttribute('data-partie-lecture') === 'true';
-            var isReponse = section.getAttribute('data-partie-reponse') === 'true';
+            var isReponse = section.getAttribute('data-partie-reponse') === 'true' || /reponse.*psaume/.test(normalized);
 
-            if (isLecture && !(isReponse && /psaume/.test(normalized))) {
+            var isNamedReading = /premiere lecture|deuxieme lecture|evangile|psaume/.test(normalized);
+            if ((isLecture || isNamedReading) && !(isReponse && /psaume/.test(normalized))) {
                 var lecture = null;
                 var type = null;
                 if (/premiere lecture/.test(normalized)) {
@@ -268,20 +255,32 @@ async function chargerLecturesAelf(markChanged) {
                 } else if (/psaume/.test(normalized)) {
                     lecture = byType.psaume; type = 'psaume';
                 }
-                if (lecture && type) appendAelfReadingTexte(section, type, name, buildAelfReadingText(lecture));
+                if (lecture && type) {
+                    readingsToInsert.push({ section: section, type: type, title: name, content: buildAelfReadingText(lecture) });
+                }
             }
 
-            if (isReponse && byType.psaume) {
+            if (isReponse && /psaume/.test(normalized) && byType.psaume) {
                 var responseText = aelfHtmlToText(byType.psaume.refrain_psalmique || byType.psaume.contenu || '');
                 if (responseText) {
-                    appendAelfReadingTexte(section, 'psaume_reponse', 'Réponse au Psaume', responseText);
+                    readingsToInsert.push({ section: section, type: 'psaume_reponse', title: 'Réponse au Psaume', content: responseText });
                 }
             }
         });
 
+        if (!readingsToInsert.length) {
+            if (markChanged) alert('Aucune partie correspondant aux lectures AELF ne figure dans ce programme.');
+            return;
+        }
+        removeExistingAelfTextes();
+        readingsToInsert.forEach(function(reading) {
+            appendAelfReadingTexte(reading.section, reading.type, reading.title, reading.content);
+        });
         if (markChanged) markAsChanged();
     } catch (error) {
-        alert("Impossible de recuperer les lectures AELF : " + error.message);
+        if (requestId === aelfRequestId && dateField.value === date && document.getElementById('programme_aelf').checked) {
+            alert("Impossible de recuperer les lectures AELF : " + error.message);
+        }
     }
 }
 
@@ -307,6 +306,7 @@ document.addEventListener('DOMContentLoaded', function() {
             if (aelfField.checked) {
                 void chargerLecturesAelf();
             } else {
+                aelfRequestId += 1;
                 removeExistingAelfTextes();
                 markAsChanged();
             }
@@ -743,7 +743,8 @@ function add_texte(texte) {
     var rowId = 'texte_' + (++programmeTexteCounter);
     var title = escapeHtml(texte.name || 'Nouveau texte');
     var content = escapeHtml(texte.contenu || '');
-    return '<div id="'+rowId+'" class="programme-texte-row" data-programme-texte>\
+    var aelfType = texte.aelfType ? ' data-aelf-texte="' + escapeHtml(texte.aelfType) + '"' : '';
+    return '<div id="'+rowId+'" class="programme-texte-row" data-programme-texte'+aelfType+'>\
         <div class="row programme-texte-heading">\
             <div class="column"><img src="../components/icons/doc.png" style="height:1em" alt="Texte"></div>\
             <div class="column programme-texte-title"><input type="text" class="programme-texte-name" value="'+title+'" aria-label="Titre du texte" oninput="markAsChanged()"></div>\
@@ -1053,7 +1054,8 @@ function collectProgramChantsFromDom() {
                 realItems.push({
                     type: 'texte',
                     name: nameInput ? nameInput.value.trim() : 'Texte',
-                    contenu: contentInput ? contentInput.value : ''
+                    contenu: contentInput ? contentInput.value : '',
+                    aelfType: row.getAttribute('data-aelf-texte')
                 });
                 return;
             }
@@ -1213,7 +1215,7 @@ async function chargerProgramme() {
                 return { type: 'partie', name: item.partieNom, reponse: Boolean(item.reponse), lecture: Boolean(item.lecture) };
             }
             if (item.type === 'texte') {
-                return { type: 'texte', name: item.name, contenu: item.contenu || '' };
+                return { type: 'texte', name: item.name, contenu: item.contenu || '', aelfType: item.aelfType || null };
             }
             return {
                 type: 'chant',
@@ -1227,7 +1229,7 @@ async function chargerProgramme() {
 
     initFormulaire();
 
-    if (window.programme && programme.aelf) {
+    if (window.programme && programme.aelf && !document.querySelector('[data-aelf-texte]')) {
         void chargerLecturesAelf(false);
     }
 }
