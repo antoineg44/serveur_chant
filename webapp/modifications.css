@@ -832,6 +832,36 @@ table {
     display: none;
 }
 
+.programme-item-order {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    flex: 0 0 auto;
+    gap: 2px;
+}
+
+.programme-item-order button {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 0;
+    border-radius: 4px;
+    background: transparent;
+    color: #374151;
+    cursor: pointer;
+    font-size: 18px;
+    line-height: 1;
+}
+
+.programme-item-order button:not(:disabled):hover {
+    background: #e5e7eb;
+}
+
+.programme-item-order button:disabled {
+    opacity: 0.3;
+    cursor: default;
+}
+
 .programme-texte-row {
     margin: 18px 0;
     padding: 14px;
@@ -848,10 +878,27 @@ table {
 
 .programme-texte-title {
     flex: 1;
+    min-width: 0;
 }
 
 .programme-texte-title input {
     margin: 0;
+}
+
+.programme-texte-name-display {
+    font-weight: 500;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+
+.programme-texte-content-display {
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.programme-texte-row [hidden] {
+    display: none !important;
 }
 
 .programme-texte-edit,
@@ -972,14 +1019,15 @@ body.pdf-visible {
 }
 
 .demo-page .demo-page-navigation a {
-    display: -webkit-flex;
-    display: flex;
+    display: grid;
+    grid-template-columns: 2.75em minmax(0, 1fr);
+    column-gap: 0.6em;
     padding: .75em 1em;
     text-decoration: none;
     border-radius: .25em;
     color: #374151;
-    -webkit-align-items: center;
-    align-items: center
+    align-items: center;
+    overflow-wrap: anywhere
 }
 
 .demo-page .demo-page-navigation a:hover {
@@ -989,8 +1037,18 @@ body.pdf-visible {
 .demo-page .demo-page-navigation a svg {
     width: 1.25em;
     height: 1.25em;
-    margin-right: 1em;
+    margin-right: 0;
     color: #1f2937
+}
+
+.demo-page .demo-page-navigation a .programme-part-icons {
+    width: 2.75em;
+    margin-right: 0;
+}
+
+.demo-page .demo-page-navigation a .programme-part-icons[hidden] {
+    display: inline-flex;
+    visibility: hidden;
 }
 
 .demo-page .demo-page-content {
