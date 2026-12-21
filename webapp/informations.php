@@ -1061,7 +1061,8 @@ if (!$autorise) {
         const lectures = payload.messes[0].lectures || [];
         return {
           lecture1: lectures.find((l) => l.type === 'lecture_1'),
-          psaume: lectures.find((l) => l.type === 'psaume'),
+          psaume: lectures.find((l) => l.type === 'psaume')
+            || lectures.find((l) => l.type === 'cantique'),
           lecture2: lectures.find((l) => l.type === 'lecture_2'),
           evangile: lectures.find((l) => l.type === 'evangile'),
         };
