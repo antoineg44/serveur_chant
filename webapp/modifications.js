@@ -222,10 +222,10 @@ async function chargerLecturesAelf(markChanged) {
             var normalized = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
             var isLecture = section.getAttribute('data-partie-lecture') === 'true';
-            var isReponse = section.getAttribute('data-partie-reponse') === 'true' || /reponse.*psaume/.test(normalized);
+            var isPsalmResponse = /reponse.*psaume/.test(normalized);
 
             var isNamedReading = /premiere lecture|deuxieme lecture|evangile|psaume/.test(normalized);
-            if ((isLecture || isNamedReading) && !(isReponse && /psaume/.test(normalized))) {
+            if ((isLecture || isNamedReading) && !isPsalmResponse) {
                 var lecture = null;
                 var type = null;
                 if (/premiere lecture/.test(normalized)) {
@@ -242,7 +242,7 @@ async function chargerLecturesAelf(markChanged) {
                 }
             }
 
-            if (isReponse && /psaume/.test(normalized) && byType.psaume) {
+            if (isPsalmResponse && byType.psaume) {
                 var responseText = aelfHtmlToText(byType.psaume.refrain_psalmique || byType.psaume.contenu || '');
                 if (responseText) {
                     readingsToInsert.push({ section: section, type: 'psaume_reponse', title: 'Réponse au Psaume', content: responseText });
