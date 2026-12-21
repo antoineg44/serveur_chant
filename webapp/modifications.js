@@ -579,8 +579,6 @@ document.addEventListener('DOMContentLoaded', function() {
 function initFormulaire()
 {
     example_version = true;
-  console.log("initFormulaire");
-  console.log(programme.chants);
   var html_chants = "";
   for(var i=programme.chants.length-1; i>=0; i--)
   {
@@ -724,7 +722,6 @@ function add_chant(chant, modification_visible=false) {
         <label class="text_path_chant" style="white-space: normal;">'+text_path+'</label>\
         <div class="nice-form-group acWrap" '+modification_style+'><input type="url" placeholder="/type/chant... (ex: cantique/chantez avec moi/)" value="'+text_path+'" id="path_'+codage_path_javascript(chant.name)+'" class="icon-left"/>\
         <script>\
-            console.log("attach: '+chant.name+'");\
             ac.attach({\
                 target: document.getElementById("path_'+codage_path_javascript(chant.name)+'"),\
                 data: "../../components/autocomplete/autocomplete_path.php",\
@@ -863,7 +860,6 @@ function add_new_chant(element) {
     else {
         document.getElementById("doc_"+id_part).innerHTML = '<div class="nice-form-group" id="list_'+id_part+'">' + add_chant(chant,true) + '</div>';
     }
-    console.log("attach: "+chant.name);
     ac.attach({
         target: document.getElementById("path_"+codage_path_javascript(chant.name)),
         data: "../../components/autocomplete/autocomplete_path.php",
