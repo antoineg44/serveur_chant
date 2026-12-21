@@ -2,18 +2,6 @@ chant_modified = null;
 var hasUnsavedChanges = false;
 var aelfRequestId = 0;
 
-/**
- * Règles décrivant les éléments à ajouter lorsque « Réponses » est coché.
- * Exemple :
- * {
- *     partiePrecedente: 'Psaume',
- *     nouvellePartie: 'Réponse au Psaume',
- *     lienChant: '/Psaumes/...' // Chemin relatif du PDF
- * }
- */
-var reponsesAAjouter = [];
-window.reponsesAAjouter = reponsesAAjouter;
-
 window.addEventListener('beforeunload', function(e) {
     if (hasUnsavedChanges) {
         e.preventDefault();
@@ -47,21 +35,6 @@ function buildAelfReadingText(lecture) {
     }
     parts.push(aelfHtmlToText(lecture.contenu));
     return parts.join('\n\n');
-}
-
-/**
- * Finds a partie section by its displayed name (case-insensitive), not by guessing its encoded id.
- */
-function findSectionByPartieName(name) {
-    var normalized = name.trim().toLowerCase();
-    var sections = document.querySelectorAll('section[id^="part_"]');
-    for (var i = 0; i < sections.length; i++) {
-        var heading = sections[i].querySelector('.part-column h1');
-        if (heading && heading.textContent.trim().toLowerCase() === normalized) {
-            return sections[i];
-        }
-    }
-    return null;
 }
 
 function removeExistingAelfChant(container, type) {
@@ -121,13 +94,14 @@ function appendAelfReadingChant(section, type, lecture) {
 function appendAelfReadingTexte(section, type, title, content) {
     if (!section) return;
 
-    var container = document.getElementById('doc_' + section.id.slice(5));
-    if (!container) return;
+    var sectionId = section.id.slice(5);
+    var sectionContent = document.getElementById('doc_' + sectionId);
+    if (!sectionContent) return;
 
-    var existing = container.querySelector('[data-aelf-texte="' + type + '"]');
+    var existing = sectionContent.querySelector('[data-aelf-texte="' + type + '"]');
     if (existing) existing.remove();
 
-    var textRows = container.querySelectorAll('[data-programme-texte]');
+    var textRows = sectionContent.querySelectorAll('[data-programme-texte]');
     for (var i = 0; i < textRows.length; i++) {
         var nameInput = textRows[i].querySelector('.programme-texte-name');
         var contentInput = textRows[i].querySelector('.programme-texte-content');
@@ -137,6 +111,14 @@ function appendAelfReadingTexte(section, type, title, content) {
             textRows[i].setAttribute('data-aelf-texte', type);
             return;
         }
+    }
+
+    var container = document.getElementById('list_' + sectionId);
+    if (!container) {
+        container = document.createElement('div');
+        container.className = 'nice-form-group';
+        container.id = 'list_' + sectionId;
+        sectionContent.appendChild(container);
     }
 
     container.insertAdjacentHTML('beforeend', add_texte({
@@ -272,8 +254,9 @@ async function chargerLecturesAelf(markChanged) {
             if (markChanged) alert('Aucune partie correspondant aux lectures AELF ne figure dans ce programme.');
             return;
         }
-        removeExistingAelfTextes();
+        if (markChanged) removeExistingAelfTextes();
         readingsToInsert.forEach(function(reading) {
+            if (!markChanged && reading.section.querySelector('[data-aelf-texte="' + reading.type + '"]')) return;
             appendAelfReadingTexte(reading.section, reading.type, reading.title, reading.content);
         });
         if (markChanged) markAsChanged();
@@ -285,19 +268,6 @@ async function chargerLecturesAelf(markChanged) {
 }
 
 document.addEventListener('DOMContentLoaded', function() {
-    var reponsesField = document.getElementById('check-reponses');
-
-    if (reponsesField) {
-        reponsesField.addEventListener('change', function() {
-            if (reponsesField.checked) {
-                appliquerReponsesAutomatiques();
-            } else {
-                supprimerReponsesAutomatiques();
-            }
-            markAsChanged();
-        });
-    }
-
     var aelfField = document.getElementById('programme_aelf');
     var dateField = document.getElementById('programme_date');
 
@@ -329,7 +299,6 @@ function updateProgrammeInformationFromForm() {
     var paroisseField = document.getElementById('select_paroisse');
     var descriptionField = document.getElementById('programme_description');
     var aelfField = document.getElementById('programme_aelf');
-    var reponsesField = document.getElementById('check-reponses');
 
     if (dateField) programme.date = dateField.value;
     if (lieuField) programme.lieu = lieuField.value.trim();
@@ -339,7 +308,6 @@ function updateProgrammeInformationFromForm() {
     }
     if (descriptionField) programme.description = descriptionField.value;
     if (aelfField) programme.aelf = aelfField.checked;
-    if (reponsesField) programme.reponses = reponsesField.checked;
 }
 
 function getProgrammeParoisseFromPath() {
@@ -622,17 +590,11 @@ function initFormulaire()
   // AELF
   document.getElementById("programme_aelf").checked = Boolean(programme.aelf);
 
-  // RÉPONSES
-  document.getElementById('check-reponses').checked = Boolean(programme.reponses);
-  if (programme.reponses) {
-    appliquerReponsesAutomatiques();
-  }
-
   // title
   document.getElementById("title_section").innerHTML = '<div class="href-target" id="intro"></div>' + "<h1 class='package-name'>Messe du " + programme.date + " à " + programme.lieu + " pour " + programme.occasion + "</h1><p>Paroisse de " + programme.paroisse + ".</p>";
 
   // Add change listeners to form fields
-  var formFields = ['select_paroisse', 'programme_lieu', 'programme_occasion', 'programme_date', 'programme_description', 'programme_aelf', 'check-reponses'];
+    var formFields = ['select_paroisse', 'programme_lieu', 'programme_occasion', 'programme_date', 'programme_description', 'programme_aelf'];
   formFields.forEach(function(fieldId) {
     var field = document.getElementById(fieldId);
     if (field) {
@@ -643,6 +605,38 @@ function initFormulaire()
 
 }
 
+function partieIconsMarkup(size) {
+    return '<span class="programme-part-icons" aria-hidden="true" hidden>\
+        <img data-part-icon="chant" src="../components/icons/double_note.svg" style="height:'+size+'" alt="" hidden>\
+        <img data-part-icon="texte" src="../components/icons/doc.png" style="height:'+size+'" alt="" hidden>\
+    </span>';
+}
+
+function updatePartieIcons() {
+    document.querySelectorAll('section[id^="part_"]').forEach(function(section) {
+        var content = document.getElementById('doc_' + section.id.slice(5));
+        var hasChant = Boolean(content && content.querySelector('div[id^="chant_"]'));
+        var hasTexte = Boolean(content && content.querySelector('[data-programme-texte]'));
+        var link = document.getElementById('link_' + section.id.slice(5));
+
+        [section, link].forEach(function(element) {
+            if (!element) return;
+            var icons = element.querySelector('.programme-part-icons');
+            if (!icons) return;
+            icons.hidden = !hasChant && !hasTexte;
+            icons.querySelector('[data-part-icon="chant"]').hidden = !hasChant;
+            icons.querySelector('[data-part-icon="texte"]').hidden = !hasTexte;
+        });
+    });
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    var page = document.querySelector('.demo-page');
+    if (!page) return;
+    new MutationObserver(updatePartieIcons).observe(page, { childList: true, subtree: true });
+    updatePartieIcons();
+});
+
 function add_section(partie, chants) {
     var reponseFlag = partie.reponse ? 'true' : 'false';
     var lectureFlag = partie.lecture ? 'true' : 'false';
@@ -650,9 +644,7 @@ function add_section(partie, chants) {
     <div class="href-target" id="'+codage_path_javascript(partie.name)+'_link"></div>\
     <div id="" class="entete" onclick="" ondblclick="">\
         <div class="row">\
-            <div class="column"><h1>\
-                <div class="row"><div class="column"><img src="../components/icons/double_note.svg" style="height:1em">\
-            </h1></div>\
+            <div class="column">'+partieIconsMarkup('1em')+'</div>\
             <div class="column part-column"><h1 id="h1_'+codage_path_javascript(partie.name)+'">'+partie.name+'</h1></div>\
             <div class="column"><img class="button" src="../components/icons/edit.png"\
                     style="height:1.2em;right:0px;margin-right:16px" onclick="modify_part(this)"></div>\
@@ -680,14 +672,14 @@ function add_section(partie, chants) {
 function add_link_section(name) {   // For the navigation
     return '<li id="link_'+codage_path_javascript(name)+'">\
     <a href="#'+codage_path_javascript(name)+'_link">\
-        <img src="../components/icons/double_note.svg" style="height: 1.25em;width: 1.25em;margin-right: 1em;">\
+        '+partieIconsMarkup('1.25em')+'\
         '+name+'</a>\
     </li>';
 }
 
 function link_section(name) {
     return '<a href="#'+codage_path_javascript(name)+'_link">\
-        <img src="../components/icons/double_note.svg" style="height: 1.25em;width: 1.25em;margin-right: 1em;">\
+        '+partieIconsMarkup('1.25em')+'\
         '+name+'</a>';
 }
 
@@ -747,11 +739,26 @@ function add_texte(texte) {
     return '<div id="'+rowId+'" class="programme-texte-row" data-programme-texte'+aelfType+'>\
         <div class="row programme-texte-heading">\
             <div class="column"><img src="../components/icons/doc.png" style="height:1em" alt="Texte"></div>\
-            <div class="column programme-texte-title"><input type="text" class="programme-texte-name" value="'+title+'" aria-label="Titre du texte" oninput="markAsChanged()"></div>\
+            <div class="column programme-texte-title"><input type="text" class="programme-texte-name" value="'+title+'" aria-label="Titre du texte" readonly oninput="markAsChanged()"></div>\
+            <div class="column"><button type="button" class="programme-texte-edit" title="Modifier le texte" aria-label="Modifier le texte" onclick="setTexteEditing(this, true)"><img src="../components/icons/edit.png" alt=""></button><button type="button" class="programme-texte-validate" title="Valider les modifications" aria-label="Valider les modifications" onclick="setTexteEditing(this, false)" hidden>&#10003;</button></div>\
             <div class="column"><img class="button" src="../components/icons/delete.png" style="height:1.2em;margin-right:8px" alt="Supprimer" onclick="delete_texte(this)"></div>\
         </div>\
-        <div class="nice-form-group programme-texte-body"><label>Contenu du texte</label><textarea class="programme-texte-content" rows="5" maxlength="15000" placeholder="Saisissez le texte du chant" oninput="markAsChanged()">'+content+'</textarea></div>\
+        <div class="nice-form-group programme-texte-body"><label>Contenu du texte</label><textarea class="programme-texte-content" rows="5" maxlength="15000" placeholder="Saisissez le texte du chant" readonly oninput="markAsChanged()">'+content+'</textarea></div>\
     </div>';
+}
+
+function setTexteEditing(element, editing) {
+    var row = element.closest('[data-programme-texte]');
+    if (!row) return;
+
+    var title = row.querySelector('.programme-texte-name');
+    var content = row.querySelector('.programme-texte-content');
+    title.readOnly = !editing;
+    content.readOnly = !editing;
+    row.querySelector('.programme-texte-edit').hidden = editing;
+    row.querySelector('.programme-texte-validate').hidden = !editing;
+
+    if (editing) title.focus();
 }
 
 // Manage ID
@@ -880,11 +887,7 @@ function add_new_texte(element) {
         document.getElementById('doc_' + sectionId).appendChild(container);
     }
     container.insertAdjacentHTML('beforeend', add_texte({name: 'Nouveau texte', contenu: ''}));
-    var titleInput = container.lastElementChild.querySelector('.programme-texte-name');
-    if (titleInput) {
-        titleInput.focus();
-        titleInput.select();
-    }
+    container.lastElementChild.querySelector('.programme-texte-edit').focus();
     markAsChanged();
 }
 
@@ -1229,7 +1232,7 @@ async function chargerProgramme() {
 
     initFormulaire();
 
-    if (window.programme && programme.aelf && !document.querySelector('[data-aelf-texte]')) {
+    if (window.programme && programme.aelf) {
         void chargerLecturesAelf(false);
     }
 }
@@ -1261,56 +1264,3 @@ async function chargerParoisses() {
     }
 }
 
-/**
- * Supprime les réponses automatiques ajoutées précédemment.
- */
-function supprimerReponsesAutomatiques() {
-    document.querySelectorAll('section[data-reponse-programme]').forEach(function(section) {
-        var idPartie = section.id.slice(5);
-        var lien = document.getElementById('link_' + idPartie);
-        if (lien) {
-            lien.remove();
-        }
-        section.remove();
-    });
-}
-
-/**
- * Applique les réponses automatiques en fonction des règles définies.
- */
-function appliquerReponsesAutomatiques() {
-    supprimerReponsesAutomatiques();
-
-    (window.reponsesAAjouter || reponsesAAjouter).forEach(function(regle) {
-        if (!regle || !regle.partiePrecedente || !regle.nouvellePartie || !regle.lienChant) {
-            return;
-        }
-
-        var partiePrecedente = findSectionByPartieName(regle.partiePrecedente);
-        if (!partiePrecedente) {
-            return;
-        }
-
-        var partieExistante = findSectionByPartieName(regle.nouvellePartie);
-        if (partieExistante) {
-            return;
-        }
-
-        var partie = { name: regle.nouvellePartie };
-        var chant = { name: regle.nouvellePartie, path: regle.lienChant };
-        var sectionHtml = add_section(partie, add_chant(chant));
-        var lienHtml = add_link_section(regle.nouvellePartie);
-
-        partiePrecedente.insertAdjacentHTML('afterend', sectionHtml);
-
-        var nouvelleSection = partiePrecedente.nextElementSibling;
-        if (nouvelleSection) {
-            nouvelleSection.setAttribute('data-reponse-programme', 'true');
-        }
-
-        var lienPrecedent = document.getElementById('link_' + partiePrecedente.id.slice(5));
-        if (lienPrecedent) {
-            lienPrecedent.insertAdjacentHTML('afterend', lienHtml);
-        }
-    });
-}
