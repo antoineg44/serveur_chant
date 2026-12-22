@@ -162,9 +162,34 @@ if (!$autorise) {
 
     .messe-popup-program-text > div {
       margin-top: 6px;
+      max-height: 9em;
+      overflow: hidden;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
       line-height: 1.5;
+    }
+
+    .messe-popup-program-text.is-expanded > div {
+      max-height: none;
+    }
+
+    .messe-popup-text-expand {
+      margin-top: 8px;
+      padding: 2px 0;
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 500;
+    }
+
+    .messe-popup-text-expand:hover {
+      text-decoration: underline;
+    }
+
+    .messe-popup-text-expand[hidden] {
+      display: none;
     }
 
     .messe-popup-program-song a {
@@ -533,6 +558,27 @@ if (!$autorise) {
       button.innerHTML = '&#9208;';
     }
 
+    let programTextResizeObserver = null;
+
+    function updateProgramTextPreviews() {
+      document.querySelectorAll('.messe-popup-program-text').forEach((row) => {
+        const content = row.querySelector('[data-program-text-content]');
+        const button = row.querySelector('[data-program-text-toggle]');
+        if (!content || !button || !content.getClientRects().length) return;
+
+        const lineHeight = parseFloat(window.getComputedStyle(content).lineHeight);
+        const isLong = content.scrollHeight > Math.ceil(lineHeight * 6);
+        if (!isLong && row.classList.contains('is-expanded')) {
+          row.classList.remove('is-expanded');
+          button.setAttribute('aria-expanded', 'false');
+          button.textContent = 'Afficher la suite';
+        }
+        if (button.hidden !== !isLong) button.hidden = !isLong;
+      });
+    }
+
+    window.addEventListener('resize', updateProgramTextPreviews);
+
     function renderPopup(data) {
       const title = document.getElementById('messe-popup-title');
       const container = document.getElementById('messe-popup-content');
@@ -563,7 +609,8 @@ if (!$autorise) {
         }
 
           if (item.type === 'texte') {
-            return `<div class="messe-popup-program-song messe-popup-program-text"><strong>${escapeHtml(item.name || 'Texte')}</strong><div>${escapeHtml(item.contenu || '')}</div></div>`;
+            const textId = `program-text-${index}`;
+            return `<div class="messe-popup-program-song messe-popup-program-text"><strong>${escapeHtml(item.name || 'Texte')}</strong><div id="${textId}" data-program-text-content>${escapeHtml(item.contenu || '')}</div><button type="button" class="messe-popup-text-expand" data-program-text-toggle aria-controls="${textId}" aria-expanded="false" hidden>Afficher la suite</button></div>`;
           }
 
         const path = String(item.path || '').trim();
@@ -632,6 +679,20 @@ if (!$autorise) {
           <div class="messe-popup-program">${programItems || '<p class="messe-popup-empty">Aucun chant ou partie repertorie.</p>'}</div>
         </div>
       `;
+
+      container.querySelectorAll('[data-program-text-toggle]').forEach((button) => {
+        button.addEventListener('click', () => {
+          const row = button.closest('.messe-popup-program-text');
+          const expanded = row.classList.toggle('is-expanded');
+          button.setAttribute('aria-expanded', String(expanded));
+          button.textContent = expanded ? 'Afficher moins' : 'Afficher la suite';
+        });
+      });
+      if (!programTextResizeObserver && typeof ResizeObserver === 'function') {
+        programTextResizeObserver = new ResizeObserver(updateProgramTextPreviews);
+        programTextResizeObserver.observe(container);
+      }
+      updateProgramTextPreviews();
 
       const programmePath = String(data.path || '').trim();
       const programmeId = String(data.programmeId || '').trim();
