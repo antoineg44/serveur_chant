@@ -8,7 +8,9 @@ const PROGRAMME_API_URL = WEBAPP_CONFIG.PROGRAMME_API || `${BASE_URL}webapp/api/
 
 let currentRelativePdfPath = '';
 let currentProgram = null;
+let currentProgramEntryIndex = -1;
 let isDirectMode = false;
+let isNextChantLoading = false;
 let isSidebarHidden = document.querySelector('.layout')?.classList.contains('is-sidebar-hidden') ?? false;
 let isProgramSidebarHidden = false;
 let hasProgramSidebar = false;
@@ -50,6 +52,7 @@ function setProgramSidebarHidden(hidden) {
   floatingButton.setAttribute('aria-expanded', String(!isProgramSidebarHidden));
   toggleButton.textContent = isProgramSidebarHidden ? 'Afficher' : 'Masquer';
   floatingButton.hidden = !hasProgramSidebar || !isProgramSidebarHidden;
+  updateNextChantButton();
 }
 
 function toggleProgramSidebar() {
@@ -274,6 +277,34 @@ function visibleProgramEntries(programEntries) {
 function getFirstProgramPdfPath(programEntries) {
   const firstEntry = visibleProgramEntries(programEntries).find((entry) => entry.type === 'chant' && entry.path);
   return firstEntry ? cleanPath(firstEntry.path) : '';
+}
+
+function findProgramChantIndex(path) {
+  if (!currentProgram) return -1;
+
+  const matches = (entry) => entry.type === 'chant' && cleanPath(entry.path) === path;
+  const entry = visibleProgramEntries(currentProgram.entries).find(matches)
+    || currentProgram.entries.find(matches);
+  return entry ? currentProgram.entries.indexOf(entry) : -1;
+}
+
+function getNextProgramChantIndex() {
+  if (!currentProgram) return -1;
+
+  const entries = currentProgram.entries;
+  if (currentRelativePdfPath && currentProgramEntryIndex < 0) return -1;
+  for (let index = currentProgramEntryIndex + 1; index < entries.length; index += 1) {
+    const entry = entries[index];
+    if (entry.type === 'chant' && entry.path && entry.path !== 'null') return index;
+  }
+  return -1;
+}
+
+function updateNextChantButton() {
+  const button = document.getElementById('program-next-floating');
+  if (!button) return;
+  button.hidden = !hasProgramSidebar || !isProgramSidebarHidden || !isDirectMode;
+  button.disabled = isNextChantLoading || getNextProgramChantIndex() < 0;
 }
 
 async function loadProgramDefinition(programUrl) {
@@ -772,7 +803,7 @@ function renderProgramList(programEntries, currentPath, title) {
 
     if (itemPath) {
       button.addEventListener('click', () => {
-        void loadVisualisation(itemPath);
+        void loadVisualisation(itemPath, currentProgram ? currentProgram.entries.indexOf(entry) : -1);
       });
     }
 
@@ -837,14 +868,23 @@ function resolvePdfUrl() {
   return normalizedLien ? normalizePdfUrl(new URL(normalizedLien, REMOTE_PDF_ROOT).toString()) : '';
 }
 
-async function loadVisualisation(relativePdfPath) {
+async function loadVisualisation(relativePdfPath, programEntryIndex = null) {
   const iframe = document.getElementById('pdf-viewer');
   const cleanRelativePath = cleanPath(relativePdfPath);
   const protectedFileUrl = buildProtectedPdfUrl(cleanRelativePath);
   const viewerUrl = isMusicXmlPath(cleanRelativePath)
     ? `${REMOTE_MUSICXML_VIEWER_URL}?${new URLSearchParams({ source: protectedFileUrl }).toString()}`
     : `${REMOTE_VIEWER_URL}?${new URLSearchParams({ file: protectedFileUrl }).toString()}#pagemode=none`;
+  if (currentProgram) {
+    const currentEntry = currentProgram.entries[currentProgramEntryIndex];
+    currentProgramEntryIndex = Number.isInteger(programEntryIndex)
+      ? programEntryIndex
+      : currentEntry && cleanPath(currentEntry.path) === cleanRelativePath
+        ? currentProgramEntryIndex
+        : findProgramChantIndex(cleanRelativePath);
+  }
   currentRelativePdfPath = cleanRelativePath;
+  updateNextChantButton();
   const folderInfoButton = document.getElementById('folder-info');
   if (folderInfoButton) {
     folderInfoButton.disabled = false;
@@ -880,9 +920,25 @@ async function initViewer() {
   });
   document.getElementById('program-toggle')?.addEventListener('click', toggleProgramSidebar);
   document.getElementById('program-toggle-floating')?.addEventListener('click', showProgramSidebarFromFloating);
+  document.getElementById('program-next-floating')?.addEventListener('click', async () => {
+    const nextIndex = getNextProgramChantIndex();
+    if (nextIndex < 0 || isNextChantLoading) return;
+
+    isNextChantLoading = true;
+    updateNextChantButton();
+    try {
+      await loadVisualisation(currentProgram.entries[nextIndex].path, nextIndex);
+    } catch (error) {
+      showMessage(error.message || 'Erreur pendant le chargement du chant suivant.');
+    } finally {
+      isNextChantLoading = false;
+      updateNextChantButton();
+    }
+  });
   document.getElementById('program-direct')?.addEventListener('click', (event) => {
     isDirectMode = !isDirectMode;
     event.currentTarget.setAttribute('aria-pressed', String(isDirectMode));
+    updateNextChantButton();
     if (!currentProgram) return;
 
     if (isDirectMode && !currentRelativePdfPath) {
