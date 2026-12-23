@@ -194,13 +194,29 @@ if (!$autorise) {
 		}
 
 		.program-sidebar-toggle-floating {
+			position: static;
+		}
+
+		.program-floating-actions {
+			position: fixed;
+			top: 16px;
 			left: 16px;
+			z-index: 2;
+			display: flex;
+			flex-wrap: wrap;
+			gap: 8px;
+			max-width: calc(100vw - 32px);
 		}
 
 		.program-sidebar-toggle-floating:not([hidden]) {
 			display: inline-flex;
 			align-items: center;
 			justify-content: center;
+		}
+
+		.program-sidebar-toggle-floating:disabled {
+			opacity: 0.5;
+			cursor: default;
 		}
 
 		.layout.is-sidebar-hidden .sidebar {
@@ -555,9 +571,15 @@ if (!$autorise) {
 				top: 25px;
 			}
 
-			.program-sidebar-toggle-floating {
+			.program-floating-actions {
 				left: 12px;
 				top: 25px;
+			}
+		}
+
+		@media (max-width: 600px) {
+			.program-floating-actions {
+				max-width: calc(100vw - 180px);
 			}
 		}
 	</style>
@@ -600,7 +622,10 @@ if (!$autorise) {
 		</aside>
 	</div>
 	<button id="sidebar-toggle-floating" class="sidebar-toggle-floating" type="button" aria-controls="file-list" aria-expanded="false">Afficher les fichiers</button>
-	<button id="program-toggle-floating" class="program-sidebar-toggle-floating" type="button" aria-controls="program-list" aria-expanded="false" hidden>Afficher le programme</button>
+	<div class="program-floating-actions">
+		<button id="program-toggle-floating" class="program-sidebar-toggle-floating" type="button" aria-controls="program-list" aria-expanded="false" hidden>Afficher le programme</button>
+		<button id="program-next-floating" class="program-sidebar-toggle-floating" type="button" hidden>Chant suivant</button>
+	</div>
 
 	<dialog id="program-text-dialog" class="program-text-dialog" aria-labelledby="program-text-title">
 		<div class="program-text-dialog-layout">
