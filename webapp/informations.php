@@ -637,9 +637,9 @@ if (!$autorise) {
             </div>`;
         }
 
-          if (item.type === 'texte') {
-            return `<div class="messe-popup-program-song messe-popup-program-text"><strong>${escapeHtml(item.name || 'Texte')}</strong><div>${escapeHtml(item.contenu || '')}</div></div>`;
-          }
+        if (item.type === 'texte') {
+          return `<div class="messe-popup-program-song messe-popup-program-text"${responseSectionAttribute}><strong>${escapeHtml(item.name || 'Texte')}</strong><div>${escapeHtml(item.contenu || '')}</div></div>`;
+        }
 
         const path = String(item.path || '').trim();
         const pathMarkup = path
@@ -712,6 +712,18 @@ if (!$autorise) {
           <div class="messe-popup-program">${programItems || '<p class="messe-popup-empty">Aucun chant ou partie repertorie.</p>'}</div>
         </div>
       `;
+
+      const responseToggleButton = container.querySelector('[data-response-toggle]');
+      if (responseToggleButton) {
+        responseToggleButton.addEventListener('click', () => {
+          const showResponses = responseToggleButton.getAttribute('aria-expanded') !== 'true';
+          container.querySelectorAll('[data-response-section]').forEach((element) => {
+            element.hidden = !showResponses;
+          });
+          responseToggleButton.setAttribute('aria-expanded', String(showResponses));
+          responseToggleButton.textContent = showResponses ? 'Masquer les réponses' : 'Afficher les réponses';
+        });
+      }
 
       const programmePath = String(data.path || '').trim();
       const programmeId = String(data.programmeId || '').trim();
