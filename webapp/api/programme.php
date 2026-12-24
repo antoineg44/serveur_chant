@@ -242,11 +242,17 @@ function ensureSchema(PDO $pdo): void
             `Position` INT UNSIGNED NOT NULL,
             `Nom` VARCHAR(255) NOT NULL DEFAULT \'Texte\',
             `Contenu` TEXT NOT NULL,
+            `AelfType` VARCHAR(32) NULL,
             PRIMARY KEY (`ProgrammeID`, `Position`),
             CONSTRAINT `fk_programme_texte_programme` FOREIGN KEY (`ProgrammeID`)
                 REFERENCES `Programme` (`ID`) ON DELETE CASCADE ON UPDATE CASCADE
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci'
     );
+
+    $hasAelfType = $pdo->query('SHOW COLUMNS FROM `ProgrammeTexte` LIKE \'AelfType\'')->fetch();
+    if ($hasAelfType === false) {
+        $pdo->exec('ALTER TABLE `ProgrammeTexte` ADD COLUMN `AelfType` VARCHAR(32) NULL');
+    }
 
     // Categorie is owned by data.php, but the FK just needs the table to exist by now.
     $pdo->exec(
@@ -517,7 +523,7 @@ function loadItems(PDO $pdo, int $programmeId): array
     $parties->execute([':id' => $programmeId]);
 
     $textes = $pdo->prepare(
-        'SELECT Position, Nom, Contenu
+        'SELECT Position, Nom, Contenu, AelfType
          FROM `ProgrammeTexte`
          WHERE ProgrammeID = :id'
     );
@@ -561,6 +567,7 @@ function loadItems(PDO $pdo, int $programmeId): array
             'position' => (int) $row['Position'],
             'name' => (string) $row['Nom'],
             'contenu' => (string) $row['Contenu'],
+            'aelfType' => $row['AelfType'],
         ];
     }
 
@@ -642,7 +649,7 @@ function copyTemplateItems(PDO $pdo, int $programmeId, string $paroisse): void
             return ['type' => 'partie', 'partieId' => $item['partieId']];
         }
         if ($item['type'] === 'texte') {
-            return ['type' => 'texte', 'name' => $item['name'], 'contenu' => $item['contenu']];
+            return ['type' => 'texte', 'name' => $item['name'], 'contenu' => $item['contenu'], 'aelfType' => $item['aelfType']];
         }
         return ['type' => 'chant', 'chantId' => $item['chantId'], 'fichierId' => $item['fichierId']];
     }, loadItems($pdo, (int) $templateId));
@@ -688,10 +695,12 @@ function handleItemsSet(PDO $pdo): void
 
         if (($entry['type'] ?? '') === 'texte') {
             $content = (string) ($entry['contenu'] ?? '');
+            $aelfType = $entry['aelfType'] ?? null;
             $items[] = [
                 'type' => 'texte',
                 'name' => mb_substr($name !== '' ? $name : 'Texte', 0, PROGRAMME_MAX_TEXT_LENGTH),
                 'contenu' => mb_substr($content, 0, 15000),
+                'aelfType' => in_array($aelfType, ['lecture_1', 'lecture_2', 'psaume', 'psaume_reponse', 'evangile'], true) ? $aelfType : null,
             ];
             continue;
         }
@@ -960,8 +969,8 @@ function rewriteItems(PDO $pdo, int $programmeId, array $items): void
          VALUES (:programme, :position, :partie)'
     );
     $insertTexte = $pdo->prepare(
-        'INSERT INTO `ProgrammeTexte` (ProgrammeID, Position, Nom, Contenu)
-         VALUES (:programme, :position, :nom, :contenu)'
+        'INSERT INTO `ProgrammeTexte` (ProgrammeID, Position, Nom, Contenu, AelfType)
+         VALUES (:programme, :position, :nom, :contenu, :aelf_type)'
     );
 
     $pdo->beginTransaction();
@@ -991,6 +1000,7 @@ function rewriteItems(PDO $pdo, int $programmeId, array $items): void
                     ':position' => $position,
                     ':nom' => $item['name'],
                     ':contenu' => $item['contenu'],
+                    ':aelf_type' => $item['aelfType'] ?? null,
                 ]);
                 continue;
             }

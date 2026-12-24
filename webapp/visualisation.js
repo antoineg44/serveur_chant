@@ -8,6 +8,9 @@ const PROGRAMME_API_URL = WEBAPP_CONFIG.PROGRAMME_API || `${BASE_URL}webapp/api/
 
 let currentRelativePdfPath = '';
 let currentProgram = null;
+let currentProgramEntryIndex = -1;
+let isDirectMode = false;
+let isNextChantLoading = false;
 let isSidebarHidden = document.querySelector('.layout')?.classList.contains('is-sidebar-hidden') ?? false;
 let isProgramSidebarHidden = false;
 let hasProgramSidebar = false;
@@ -49,6 +52,7 @@ function setProgramSidebarHidden(hidden) {
   floatingButton.setAttribute('aria-expanded', String(!isProgramSidebarHidden));
   toggleButton.textContent = isProgramSidebarHidden ? 'Afficher' : 'Masquer';
   floatingButton.hidden = !hasProgramSidebar || !isProgramSidebarHidden;
+  updateNextChantButton();
 }
 
 function toggleProgramSidebar() {
@@ -223,6 +227,7 @@ function parseProgramJson(programJson) {
         name: String(entry.name || '').trim() || (entry.type === 'partie' ? 'Partie' : (entry.type === 'texte' ? 'Texte' : 'Chant')),
         path: entry.type === 'chant' ? cleanPath(entry.path || '') : '',
         contenu: entry.type === 'texte' ? String(entry.contenu || '') : '',
+        reponse: entry.type === 'partie' && (entry.reponse === true || entry.reponse === 1 || entry.reponse === '1'),
       }))
     : [];
 
@@ -259,9 +264,47 @@ function getProgramTitle(programData, fallbackUrl) {
   }
 }
 
+function visibleProgramEntries(programEntries) {
+  let hiddenPart = false;
+  return (programEntries || []).filter((entry) => {
+    if (entry.type === 'partie') {
+      hiddenPart = !isDirectMode && entry.reponse === true;
+    }
+    return !hiddenPart;
+  });
+}
+
 function getFirstProgramPdfPath(programEntries) {
-  const firstEntry = (programEntries || []).find((entry) => entry.type === 'chant' && entry.path);
+  const firstEntry = visibleProgramEntries(programEntries).find((entry) => entry.type === 'chant' && entry.path);
   return firstEntry ? cleanPath(firstEntry.path) : '';
+}
+
+function findProgramChantIndex(path) {
+  if (!currentProgram) return -1;
+
+  const matches = (entry) => entry.type === 'chant' && cleanPath(entry.path) === path;
+  const entry = visibleProgramEntries(currentProgram.entries).find(matches)
+    || currentProgram.entries.find(matches);
+  return entry ? currentProgram.entries.indexOf(entry) : -1;
+}
+
+function getNextProgramChantIndex() {
+  if (!currentProgram) return -1;
+
+  const entries = currentProgram.entries;
+  if (currentRelativePdfPath && currentProgramEntryIndex < 0) return -1;
+  for (let index = currentProgramEntryIndex + 1; index < entries.length; index += 1) {
+    const entry = entries[index];
+    if (entry.type === 'chant' && entry.path && entry.path !== 'null') return index;
+  }
+  return -1;
+}
+
+function updateNextChantButton() {
+  const button = document.getElementById('program-next-floating');
+  if (!button) return;
+  button.hidden = !hasProgramSidebar || !isProgramSidebarHidden || !isDirectMode;
+  button.disabled = isNextChantLoading || getNextProgramChantIndex() < 0;
 }
 
 async function loadProgramDefinition(programUrl) {
@@ -696,9 +739,9 @@ function renderProgramList(programEntries, currentPath, title) {
   programLabel.textContent = title || 'Programme';
   programList.innerHTML = '';
 
-  const entries = Array.isArray(programEntries) ? programEntries : [];
+  const entries = visibleProgramEntries(Array.isArray(programEntries) ? programEntries : []);
   if (!entries.length) {
-    programList.innerHTML = '<div class="sidebar-empty">Aucun chant trouve dans ce programme.</div>';
+    programList.innerHTML = '<div class="sidebar-empty">Aucun élément visible dans ce programme.</div>';
     return;
   }
 
@@ -712,15 +755,17 @@ function renderProgramList(programEntries, currentPath, title) {
     }
 
     if (entry.type === 'texte') {
-      const textCard = document.createElement('article');
-      textCard.className = 'program-text-card';
-      const textTitle = document.createElement('strong');
-      textTitle.textContent = entry.name || 'Texte';
-      const textContent = document.createElement('p');
-      textContent.textContent = entry.contenu || '';
-      textCard.appendChild(textTitle);
-      textCard.appendChild(textContent);
-      programList.appendChild(textCard);
+      const textButton = document.createElement('button');
+      textButton.type = 'button';
+      textButton.className = 'program-text-card';
+      textButton.textContent = entry.name || 'Texte';
+      textButton.addEventListener('click', () => {
+        const dialog = document.getElementById('program-text-dialog');
+        document.getElementById('program-text-title').textContent = entry.name || 'Texte';
+        document.getElementById('program-text-content').textContent = entry.contenu || '';
+        dialog.showModal();
+      });
+      programList.appendChild(textButton);
       continue;
     }
 
@@ -758,7 +803,7 @@ function renderProgramList(programEntries, currentPath, title) {
 
     if (itemPath) {
       button.addEventListener('click', () => {
-        void loadVisualisation(itemPath);
+        void loadVisualisation(itemPath, currentProgram ? currentProgram.entries.indexOf(entry) : -1);
       });
     }
 
@@ -823,14 +868,23 @@ function resolvePdfUrl() {
   return normalizedLien ? normalizePdfUrl(new URL(normalizedLien, REMOTE_PDF_ROOT).toString()) : '';
 }
 
-async function loadVisualisation(relativePdfPath) {
+async function loadVisualisation(relativePdfPath, programEntryIndex = null) {
   const iframe = document.getElementById('pdf-viewer');
   const cleanRelativePath = cleanPath(relativePdfPath);
   const protectedFileUrl = buildProtectedPdfUrl(cleanRelativePath);
   const viewerUrl = isMusicXmlPath(cleanRelativePath)
     ? `${REMOTE_MUSICXML_VIEWER_URL}?${new URLSearchParams({ source: protectedFileUrl }).toString()}`
     : `${REMOTE_VIEWER_URL}?${new URLSearchParams({ file: protectedFileUrl }).toString()}#pagemode=none`;
+  if (currentProgram) {
+    const currentEntry = currentProgram.entries[currentProgramEntryIndex];
+    currentProgramEntryIndex = Number.isInteger(programEntryIndex)
+      ? programEntryIndex
+      : currentEntry && cleanPath(currentEntry.path) === cleanRelativePath
+        ? currentProgramEntryIndex
+        : findProgramChantIndex(cleanRelativePath);
+  }
   currentRelativePdfPath = cleanRelativePath;
+  updateNextChantButton();
   const folderInfoButton = document.getElementById('folder-info');
   if (folderInfoButton) {
     folderInfoButton.disabled = false;
@@ -866,6 +920,38 @@ async function initViewer() {
   });
   document.getElementById('program-toggle')?.addEventListener('click', toggleProgramSidebar);
   document.getElementById('program-toggle-floating')?.addEventListener('click', showProgramSidebarFromFloating);
+  document.getElementById('program-next-floating')?.addEventListener('click', async () => {
+    const nextIndex = getNextProgramChantIndex();
+    if (nextIndex < 0 || isNextChantLoading) return;
+
+    isNextChantLoading = true;
+    updateNextChantButton();
+    try {
+      await loadVisualisation(currentProgram.entries[nextIndex].path, nextIndex);
+    } catch (error) {
+      showMessage(error.message || 'Erreur pendant le chargement du chant suivant.');
+    } finally {
+      isNextChantLoading = false;
+      updateNextChantButton();
+    }
+  });
+  document.getElementById('program-direct')?.addEventListener('click', (event) => {
+    isDirectMode = !isDirectMode;
+    event.currentTarget.setAttribute('aria-pressed', String(isDirectMode));
+    updateNextChantButton();
+    if (!currentProgram) return;
+
+    if (isDirectMode && !currentRelativePdfPath) {
+      const firstPath = getFirstProgramPdfPath(currentProgram.entries);
+      if (firstPath) {
+        void loadVisualisation(firstPath).catch((error) => {
+          showMessage(error.message || 'Erreur pendant le chargement du dossier.');
+        });
+        return;
+      }
+    }
+    renderProgramList(currentProgram.entries, currentRelativePdfPath, currentProgram.title);
+  });
   document.getElementById('program-info')?.addEventListener('click', () => {
     if (currentProgram?.programmeId) {
       window.open(`./informations.php?programmeId=${encodeURIComponent(currentProgram.programmeId)}`, '_blank');
@@ -925,10 +1011,10 @@ async function initViewer() {
   }
 
   if (!relativePdfPath) {
-    if (currentProgram && currentProgram.entries.some((entry) => entry.type === 'texte')) {
+    if (currentProgram) {
       renderProgramList(currentProgram.entries, '', currentProgram.title);
       document.getElementById('folder-path').textContent = '/pdf';
-      document.getElementById('file-list').innerHTML = '<div class="sidebar-empty">Ce programme contient du texte, mais aucun PDF a afficher.</div>';
+      document.getElementById('file-list').innerHTML = '<div class="sidebar-empty">Aucun PDF visible dans ce programme.</div>';
       return;
     }
     showMessage('Le programme ne contient aucun PDF exploitable.');

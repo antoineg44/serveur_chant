@@ -177,9 +177,34 @@ if (!$autorise) {
 
     .messe-popup-program-text > div {
       margin-top: 6px;
+      max-height: 9em;
+      overflow: hidden;
       white-space: pre-wrap;
       overflow-wrap: anywhere;
       line-height: 1.5;
+    }
+
+    .messe-popup-program-text.is-expanded > div {
+      max-height: none;
+    }
+
+    .messe-popup-text-expand {
+      margin-top: 8px;
+      padding: 2px 0;
+      border: 0;
+      background: transparent;
+      color: var(--accent);
+      cursor: pointer;
+      font: inherit;
+      font-weight: 500;
+    }
+
+    .messe-popup-text-expand:hover {
+      text-decoration: underline;
+    }
+
+    .messe-popup-text-expand[hidden] {
+      display: none;
     }
 
     .messe-popup-program-song a {
@@ -557,6 +582,27 @@ if (!$autorise) {
       button.innerHTML = '&#9208;';
     }
 
+    let programTextResizeObserver = null;
+
+    function updateProgramTextPreviews() {
+      document.querySelectorAll('.messe-popup-program-text').forEach((row) => {
+        const content = row.querySelector('[data-program-text-content]');
+        const button = row.querySelector('[data-program-text-toggle]');
+        if (!content || !button || !content.getClientRects().length) return;
+
+        const lineHeight = parseFloat(window.getComputedStyle(content).lineHeight);
+        const isLong = content.scrollHeight > Math.ceil(lineHeight * 6);
+        if (!isLong && row.classList.contains('is-expanded')) {
+          row.classList.remove('is-expanded');
+          button.setAttribute('aria-expanded', 'false');
+          button.textContent = 'Afficher la suite';
+        }
+        if (button.hidden !== !isLong) button.hidden = !isLong;
+      });
+    }
+
+    window.addEventListener('resize', updateProgramTextPreviews);
+
     function renderPopup(data) {
       const title = document.getElementById('messe-popup-title');
       const container = document.getElementById('messe-popup-content');
@@ -592,7 +638,7 @@ if (!$autorise) {
         }
 
           if (item.type === 'texte') {
-            return `<div class="messe-popup-program-song messe-popup-program-text"${responseSectionAttribute}><strong>${escapeHtml(item.name || 'Texte')}</strong><div>${escapeHtml(item.contenu || '')}</div></div>`;
+            return `<div class="messe-popup-program-song messe-popup-program-text"><strong>${escapeHtml(item.name || 'Texte')}</strong><div>${escapeHtml(item.contenu || '')}</div></div>`;
           }
 
         const path = String(item.path || '').trim();
@@ -666,18 +712,6 @@ if (!$autorise) {
           <div class="messe-popup-program">${programItems || '<p class="messe-popup-empty">Aucun chant ou partie repertorie.</p>'}</div>
         </div>
       `;
-
-      const responseToggleButton = container.querySelector('[data-response-toggle]');
-      if (responseToggleButton) {
-        responseToggleButton.addEventListener('click', () => {
-          const showResponses = responseToggleButton.getAttribute('aria-expanded') !== 'true';
-          container.querySelectorAll('[data-response-section]').forEach((element) => {
-            element.hidden = !showResponses;
-          });
-          responseToggleButton.setAttribute('aria-expanded', String(showResponses));
-          responseToggleButton.textContent = showResponses ? 'Masquer les réponses' : 'Afficher les réponses';
-        });
-      }
 
       const programmePath = String(data.path || '').trim();
       const programmeId = String(data.programmeId || '').trim();
@@ -1053,40 +1087,42 @@ if (!$autorise) {
       return { type: 'chant', name: buildAelfReadingText(lecture), chantId: '', path: '', categorieIds: [], aelfReading: true };
     }
 
-    // Mirrors modifications.js's chargerLecturesAelf() positional rules: before/into/after "Psaume", after "Alléluia".
     function insertAelfReadingsIntoProgram(program, lectures) {
       const { lecture1, psaume, lecture2, evangile } = lectures;
 
       for (let index = 0; index < program.length; index += 1) {
         if (program[index].type !== 'partie') continue;
 
-        const name = String(program[index].name || '')
-          .normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-        const isLecture = Boolean(program[index].lecture);
-        const isReponse = Boolean(program[index].reponse);
+        const title = String(program[index].name || '').trim();
+        const name = title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+        let reading = null;
+        let aelfType = '';
+        let text = '';
 
-        if (isReponse && psaume) {
-          const responseText = aelfHtmlToText(psaume.refrain_psalmique || psaume.contenu || '');
-          if (responseText) {
-            index += 1;
-            program.splice(index, 0, {
-              type: 'texte', name: 'Réponse au Psaume', contenu: responseText, categorieIds: []
-            });
-          }
-        } else if (isLecture) {
-          let reading = null;
-          if (/premiere lecture/.test(name)) reading = lecture1;
-          else if (/deuxieme lecture/.test(name)) reading = lecture2;
-          else if (/evangile/.test(name)) reading = evangile;
-          else if (/psaume/.test(name)) reading = psaume;
-
-          if (reading) {
-            index += 1;
-            program.splice(index, 0, {
-              type: 'texte', name: name || 'Texte', contenu: buildAelfReadingText(reading), categorieIds: []
-            });
-          }
+        if (/reponse.*psaume/.test(name) && psaume) {
+          aelfType = 'psaume_reponse';
+          text = aelfHtmlToText(psaume.refrain_psalmique || psaume.contenu || '');
+        } else {
+          if (/premiere lecture/.test(name)) { reading = lecture1; aelfType = 'lecture_1'; }
+          else if (/deuxieme lecture/.test(name)) { reading = lecture2; aelfType = 'lecture_2'; }
+          else if (/evangile/.test(name)) { reading = evangile; aelfType = 'evangile'; }
+          else if (/psaume/.test(name)) { reading = psaume; aelfType = 'psaume'; }
+          if (reading) text = buildAelfReadingText(reading);
         }
+
+        let endIndex = index + 1;
+        while (endIndex < program.length && program[endIndex].type !== 'partie') endIndex += 1;
+        const existing = program.slice(index + 1, endIndex).some((item) =>
+          item.type === 'texte' && (item.aelfType === aelfType || (!item.aelfType && item.contenu === text))
+        );
+        if (aelfType && text && !existing) {
+          program.splice(endIndex, 0, {
+            type: 'texte', name: aelfType === 'psaume_reponse' ? 'Réponse au Psaume' : title,
+            contenu: text, aelfType, categorieIds: []
+          });
+          endIndex += 1;
+        }
+        index = endIndex - 1;
       }
 
       return program;
@@ -1105,7 +1141,8 @@ if (!$autorise) {
         const lectures = payload.messes[0].lectures || [];
         return {
           lecture1: lectures.find((l) => l.type === 'lecture_1'),
-          psaume: lectures.find((l) => l.type === 'psaume'),
+          psaume: lectures.find((l) => l.type === 'psaume')
+            || lectures.find((l) => l.type === 'cantique'),
           lecture2: lectures.find((l) => l.type === 'lecture_2'),
           evangile: lectures.find((l) => l.type === 'evangile'),
         };
@@ -1135,7 +1172,7 @@ if (!$autorise) {
           return { type: 'partie', name: item.partieNom, path: '', categorieIds: item.categorieIds || [], reponse: Boolean(item.reponse), lecture: Boolean(item.lecture) };
         }
         if (item.type === 'texte') {
-          return { type: 'texte', name: item.name || 'Texte', contenu: item.contenu || '' };
+          return { type: 'texte', name: item.name || 'Texte', contenu: item.contenu || '', aelfType: item.aelfType || null };
         }
         return {
           type: 'chant',

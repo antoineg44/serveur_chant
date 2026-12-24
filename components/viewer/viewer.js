@@ -1969,7 +1969,6 @@ function loadAndEnablePDFBug(enabledTabs) {
 }
 
 function webViewerInitialized() {
-  console.log("test11");
   const appConfig = PDFViewerApplication.appConfig;
   let file;
   const queryString = document.location.search.substring(1);
@@ -2056,7 +2055,6 @@ function webViewerInitialized() {
   }, true);
 
   try {
-    console.log("test10");
     webViewerOpenFileViaURL(file);
   } catch (reason) {
     PDFViewerApplication.l10n.get("loading_error", null, "An error occurred while loading the PDF.").then(msg => {
@@ -2081,9 +2079,6 @@ let webViewerOpenFileViaURL;
       xhr.send();
       return;
     }
-    console.log("test file !!!");
-    console.log(file);
-
     if (file) {
       PDFViewerApplication.open(file);
     }
