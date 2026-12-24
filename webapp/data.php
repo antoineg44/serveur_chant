@@ -1,8 +1,11 @@
 <?php
 
 declare(strict_types=1);
+const SESSION_DUREE = 60 * 60 * 24 * 2;
+
+ini_set('session.gc_maxlifetime', (string) SESSION_DUREE);
 $isHttps = isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
-session_set_cookie_params(['lifetime' => 0, 'path' => '/', 'secure' => $isHttps, 'httponly' => true, 'samesite' => 'Lax',]);
+session_set_cookie_params(['lifetime' => SESSION_DUREE, 'path' => '/', 'secure' => $isHttps, 'httponly' => true, 'samesite' => 'Lax',]);
 session_start();
 require_once '/var/www/compte/config/database.php';
 require_once '/var/www/compte/config/services.php'; // Vérifier la connexion. 

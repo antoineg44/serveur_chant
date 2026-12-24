@@ -2,9 +2,13 @@
 
 declare(strict_types=1);
 
+const SESSION_DUREE = 60 * 60 * 24 * 2;
+
+ini_set('session.gc_maxlifetime', (string) SESSION_DUREE);
+
 if (session_status() !== PHP_SESSION_ACTIVE) {
     session_set_cookie_params([
-        'lifetime' => 0,
+        'lifetime' => SESSION_DUREE,
         'path' => '/',
         'secure' => isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off',
         'httponly' => true,
