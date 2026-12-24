@@ -134,6 +134,21 @@ if (!$autorise) {
       gap: 8px;
     }
 
+    .messe-popup-response-toggle {
+      margin: 0 0 12px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: #ffffff;
+      color: var(--accent);
+      padding: 8px 12px;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    .messe-popup-response-toggle:hover {
+      background: var(--accent-soft);
+    }
+
     .messe-popup-program-part {
       margin-top: 8px;
       padding: 10px 12px;
@@ -428,6 +443,7 @@ if (!$autorise) {
             name: item.name || '',
             path: item.path || '',
             contenu: item.contenu || '',
+            reponse: Boolean(item.reponse),
           })) : [];
           return output;
         } catch (error) {
@@ -508,6 +524,14 @@ if (!$autorise) {
       }
     }
 
+    function isResponsePart(item) {
+      const normalizedName = String(item.name || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase();
+      return Boolean(item.reponse) || /\breponses?\b/.test(normalizedName);
+    }
+
     function togglePopupAudio(audioPath, button) {
       if (!popupAudioPlayer) {
         popupAudioPlayer = new Audio();
@@ -540,18 +564,23 @@ if (!$autorise) {
         popupAudioPlayer.pause();
       }
       let currentPartieCategorieIds = [];
+      let currentPartieIsResponse = false;
       const programItems = (data.program || []).map((item, index) => {
         if (item.type === 'partie') {
           currentPartieCategorieIds = item.categorieIds || [];
-          return `<div class="messe-popup-program-part">${escapeHtml(item.name)}</div>`;
+          currentPartieIsResponse = isResponsePart(item);
+          const responseSectionAttribute = currentPartieIsResponse ? ' data-response-section hidden' : '';
+          return `<div class="messe-popup-program-part"${responseSectionAttribute}>${escapeHtml(item.name)}</div>`;
         }
+
+        const responseSectionAttribute = currentPartieIsResponse ? ' data-response-section hidden' : '';
 
         if (item.aelfReading) {
           const readingId = `aelf-reading-${index}`;
           const readingLines = String(item.name || '').split('\n');
           const firstLine = readingLines[0];
           const restText = readingLines.slice(1).join('\n');
-          return `<div class="messe-popup-program-song messe-popup-aelf-reading-row">
+          return `<div class="messe-popup-program-song messe-popup-aelf-reading-row"${responseSectionAttribute}>
               <button type="button" class="aelf-reading-toggle" data-aelf-toggle aria-expanded="false" aria-controls="${readingId}" title="Afficher la lecture" aria-label="Afficher la lecture">
                 <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg>
               </button>
@@ -563,7 +592,7 @@ if (!$autorise) {
         }
 
           if (item.type === 'texte') {
-            return `<div class="messe-popup-program-song messe-popup-program-text"><strong>${escapeHtml(item.name || 'Texte')}</strong><div>${escapeHtml(item.contenu || '')}</div></div>`;
+            return `<div class="messe-popup-program-song messe-popup-program-text"${responseSectionAttribute}><strong>${escapeHtml(item.name || 'Texte')}</strong><div>${escapeHtml(item.contenu || '')}</div></div>`;
           }
 
         const path = String(item.path || '').trim();
@@ -598,8 +627,12 @@ if (!$autorise) {
             </span>`
           : '';
 
-        return `<div class="messe-popup-program-song"><div class="messe-popup-program-song-row"><strong>${escapeHtml(item.name)}</strong><span style="display:flex;gap:6px;">${addCategorieButton}${playButton}${infoButton}</span></div>${pathMarkup}</div>`;
+        return `<div class="messe-popup-program-song"${responseSectionAttribute}><div class="messe-popup-program-song-row"><strong>${escapeHtml(item.name)}</strong><span style="display:flex;gap:6px;">${addCategorieButton}${playButton}${infoButton}</span></div>${pathMarkup}</div>`;
       }).join('');
+      const hasResponseSections = (data.program || []).some((item) => item.type === 'partie' && isResponsePart(item));
+      const responseToggle = hasResponseSections
+        ? '<button type="button" class="messe-popup-response-toggle" data-response-toggle aria-expanded="false">Afficher les réponses</button>'
+        : '';
 
       const titleText = data.title || 'Informations de la messe';
       title.textContent = data.lieu ? `${titleText} - ${data.lieu}` : titleText;
@@ -629,9 +662,22 @@ if (!$autorise) {
 
         <div class="messe-popup-section">
           <h3>Programme</h3>
+          ${responseToggle}
           <div class="messe-popup-program">${programItems || '<p class="messe-popup-empty">Aucun chant ou partie repertorie.</p>'}</div>
         </div>
       `;
+
+      const responseToggleButton = container.querySelector('[data-response-toggle]');
+      if (responseToggleButton) {
+        responseToggleButton.addEventListener('click', () => {
+          const showResponses = responseToggleButton.getAttribute('aria-expanded') !== 'true';
+          container.querySelectorAll('[data-response-section]').forEach((element) => {
+            element.hidden = !showResponses;
+          });
+          responseToggleButton.setAttribute('aria-expanded', String(showResponses));
+          responseToggleButton.textContent = showResponses ? 'Masquer les réponses' : 'Afficher les réponses';
+        });
+      }
 
       const programmePath = String(data.path || '').trim();
       const programmeId = String(data.programmeId || '').trim();
